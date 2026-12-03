@@ -69,3 +69,17 @@ Replica el aspecto de los gráficos de ttrades.com:
 Nota: el backtest en Python usó velas 4H alineadas a 00:00 UTC; con la alineación de Nueva York
 los cortes de vela (y por tanto algunos setups) pueden diferir de los del backtest. Para
 reproducir exactamente el backtest, elige "Sesión del símbolo (TradingView)" en un símbolo cripto.
+
+### Fair Value Gaps y Order Blocks (versión visual)
+
+Grupo de ajustes **"FVG / Order Blocks"**:
+
+- **FVG del gráfico**: hueco de 3 velas (alcista si el low de la vela 3 queda por encima del
+  high de la vela 1; bajista al revés). Filtro opcional de tamaño mínimo en × ATR14.
+- **FVG de la temporalidad HTF**: la misma regla aplicada a las velas HTF del modelo; se dibujan
+  con borde discontinuo y la etiqueta de la temporalidad (p. ej. "4H FVG").
+- **Order Blocks**: cuando una vela cierra más allá del último swing (ruptura de estructura), el
+  OB es la última vela contraria en el origen del impulso ("OB+" alcista, "OB-" bajista).
+- Cada zona se extiende a la derecha hasta mitigarse (FVG rellenado por completo; OB con cierre
+  al otro lado) y se oculta o queda en gris, según el ajuste. Línea discontinua del 50 %
+  (consequent encroachment del FVG / mean threshold del OB).

@@ -22,6 +22,9 @@
 //   - Detecta el barrido (sweep) de C2 sobre C1 y fija el sesgo para C3.
 //   - Busca CISD en LTF durante C3 (con invalidación, ventana maxEntryBars y minRR).
 //   - Dashboard (tabla de estado) que se puede activar o desactivar desde los ajustes.
+//   - Fair Value Gaps (FVG) del gráfico y de la temporalidad HTF, y Order Blocks (OB)
+//     detectados tras una ruptura de estructura; cada zona se extiende hasta mitigarse y
+//     muestra su nivel del 50 % (consequent encroachment / mean threshold).
 //   - Esta versión NO crea alertas ni proyecta niveles de Entrada / SL / TP:
 //     es solo la lectura del modelo fractal (velas HTF, sweep, sesgo y CISD).
 //
@@ -29,7 +32,7 @@
 //  definitivos) y el CISD se evalúa, por defecto, solo con la vela LTF cerrada.
 // =====================================================================================
 indicator("TTFM — Fractal Model (visual, sin alertas)", shorttitle = "TTFM Visual", overlay = true,
-     max_boxes_count = 500, max_lines_count = 500, max_labels_count = 500)
+     max_boxes_count = 500, max_lines_count = 500, max_labels_count = 500, max_bars_back = 500)
 
 // =====================================================================================
 // CONSTANTES DE ESTADO DEL SETUP
@@ -71,6 +74,21 @@ i_showTable     = input.bool(true, "Activar Dashboard", group = G_DASH,
 i_tablePos      = input.string("Arriba derecha", "Posición", options = ["Arriba derecha", "Arriba izquierda", "Abajo derecha", "Abajo izquierda"], group = G_DASH)
 i_tableSize     = input.string("Pequeño", "Tamaño del texto", options = ["Diminuto", "Pequeño", "Normal", "Grande"], group = G_DASH)
 i_tableTimer    = input.bool(true, "Mostrar cuenta regresiva de la vela HTF", group = G_DASH)
+
+const string G_ZONES = "FVG / Order Blocks"
+
+i_showFVG       = input.bool(true, "Mostrar FVG del gráfico (LTF)", group = G_ZONES)
+i_showFVGHTF    = input.bool(true, "Mostrar FVG de la temporalidad HTF", group = G_ZONES)
+i_fvgMinATR     = input.float(0.0, "Tamaño mínimo del FVG (× ATR14)", minval = 0.0, step = 0.05, group = G_ZONES,
+     tooltip = "Filtra los huecos pequeños. 0 = todos los FVG.")
+i_fvgMax        = input.int(10, "Nº máximo de FVG visibles", minval = 1, maxval = 50, group = G_ZONES)
+i_showOB        = input.bool(true, "Mostrar Order Blocks", group = G_ZONES)
+i_obLen         = input.int(5, "Longitud del swing (ruptura de estructura)", minval = 2, maxval = 50, group = G_ZONES,
+     tooltip = "Velas a cada lado para confirmar un máximo/mínimo de swing. El OB se marca cuando una vela cierra más allá de ese swing.")
+i_obMax         = input.int(5, "Nº máximo de Order Blocks visibles", minval = 1, maxval = 30, group = G_ZONES)
+i_zoneHideDone  = input.bool(true, "Ocultar zonas mitigadas / invalidadas", group = G_ZONES,
+     tooltip = "FVG: mitigado cuando el precio lo rellena por completo. OB: invalidado cuando una vela cierra al otro lado. Si se desactiva, quedan en gris.")
+i_showCE        = input.bool(true, "Línea del 50 % (CE del FVG / mean threshold del OB)", group = G_ZONES)
 
 i_nCandles      = input.int(4, "Nº de velas HTF a dibujar", minval = 2, maxval = 10, group = G_VIS)
 i_rightOffset   = input.int(8, "Desplazamiento a la derecha (barras)", minval = 2, maxval = 100, group = G_VIS)
@@ -114,6 +132,14 @@ i_colBullBias   = input.color(#26a69a, "Sesgo alcista", group = G_COL)
 i_colBearBias   = input.color(#ef5350, "Sesgo bajista", group = G_COL)
 i_colCISD       = input.color(#3d5afe, "CISD", group = G_COL)
 i_bgTransp      = input.int(92, "Transparencia del fondo de sesgo", minval = 0, maxval = 100, group = G_COL)
+i_colFvgBull    = input.color(#089981, "FVG alcista", group = G_COL)
+i_colFvgBear    = input.color(#f23645, "FVG bajista", group = G_COL)
+i_colFvgHtfBull = input.color(#00bcd4, "FVG HTF alcista", group = G_COL)
+i_colFvgHtfBear = input.color(#e040fb, "FVG HTF bajista", group = G_COL)
+i_colObBull     = input.color(#2962ff, "Order Block alcista", group = G_COL)
+i_colObBear     = input.color(#ff9800, "Order Block bajista", group = G_COL)
+i_colDone       = input.color(#787b86, "Zonas mitigadas", group = G_COL)
+i_zoneTransp    = input.int(82, "Transparencia de FVG / OB", minval = 0, maxval = 100, group = G_COL)
 
 // =====================================================================================
 // FUNCIONES DE LÓGICA (reutilizables tal cual en ttfm_strategy.pine)
@@ -374,6 +400,73 @@ f_stateText(int st) =>
         => "-"
 
 // =====================================================================================
+// ZONAS: FAIR VALUE GAPS Y ORDER BLOCKS
+// =====================================================================================
+// Una zona es un rectángulo (FVG u OB) que se extiende hacia la derecha hasta mitigarse.
+type Zone
+    box   bx
+    line  mid
+    float top
+    float bot
+    int   dir
+    bool  isOB
+    bool  done = false
+
+// Crea el dibujo de una zona. midLvl = nivel del 50 % (CE en FVG, mean threshold en OB).
+f_newZone(int left, float top, float bot, int dir, bool isOB, color col, string txt, bool dashed, float midLvl) =>
+    box b = box.new(left, top, bar_index + 1, bot, xloc = xloc.bar_index, border_color = color.new(col, 30),
+         border_style = dashed ? line.style_dashed : line.style_solid, border_width = 1, bgcolor = color.new(col, i_zoneTransp),
+         text = txt, text_size = size.tiny, text_color = col, text_halign = text.align_right, text_valign = text.align_top)
+    line m = na
+    if i_showCE
+        m := line.new(left, midLvl, bar_index + 1, midLvl, xloc = xloc.bar_index, color = color.new(col, 30),
+             style = line.style_dashed, width = 1)
+    Zone.new(b, m, top, bot, dir, isOB)
+
+// Borra el dibujo de una zona.
+f_deleteZone(Zone z) =>
+    box.delete(z.bx)
+    if not na(z.mid)
+        line.delete(z.mid)
+    true
+
+// Añade una zona respetando el máximo visible (se borra la más antigua).
+f_addZone(array<Zone> zs, Zone z, int maxN) =>
+    array.push(zs, z)
+    if array.size(zs) > maxN
+        f_deleteZone(array.shift(zs))
+    array.size(zs)
+
+// Extiende las zonas activas y marca las mitigadas:
+//   FVG alcista: mitigado cuando el low toca la base del hueco (relleno completo); bajista simétrico.
+//   OB alcista : invalidado cuando una vela cierra por debajo del OB; bajista simétrico.
+f_updateZones(array<Zone> zs) =>
+    int n = array.size(zs)
+    if n > 0
+        for i = n - 1 to 0
+            Zone z = array.get(zs, i)
+            if not z.done
+                bool hit = z.isOB ? (z.dir == 1 ? close < z.bot : close > z.top) : (z.dir == 1 ? low <= z.bot : high >= z.top)
+                if hit
+                    z.done := true
+                    if i_zoneHideDone
+                        f_deleteZone(z)
+                        array.remove(zs, i)
+                    else
+                        box.set_right(z.bx, bar_index)
+                        box.set_bgcolor(z.bx, color.new(i_colDone, 88))
+                        box.set_border_color(z.bx, color.new(i_colDone, 60))
+                        box.set_text_color(z.bx, i_colDone)
+                        if not na(z.mid)
+                            line.set_x2(z.mid, bar_index)
+                            line.set_color(z.mid, color.new(i_colDone, 60))
+                else
+                    box.set_right(z.bx, bar_index + 1)
+                    if not na(z.mid)
+                        line.set_x2(z.mid, bar_index + 1)
+    n
+
+// =====================================================================================
 // CÁLCULO PRINCIPAL
 // =====================================================================================
 string htfTF      = f_autoHTF(i_htfSel)
@@ -552,6 +645,94 @@ if i_showPO3Box and array.size(po3Boxes) > 0 and not na(curO)
     box.set_right(bx, bar_index + 1)
     box.set_top(bx, curC >= curO ? curO : curH)
     box.set_bottom(bx, curC >= curO ? curL : curO)
+
+// =====================================================================================
+// FAIR VALUE GAPS Y ORDER BLOCKS EN EL GRÁFICO
+// =====================================================================================
+var array<Zone> zFvg    = array.new<Zone>()
+var array<Zone> zFvgHtf = array.new<Zone>()
+var array<Zone> zOb     = array.new<Zone>()
+
+// 1) extender / mitigar las zonas existentes con la vela actual
+f_updateZones(zFvg)
+f_updateZones(zFvgHtf)
+f_updateZones(zOb)
+
+// 2) FVG del gráfico (3 velas): alcista si low(vela 3) > high(vela 1); bajista si high(vela 3) < low(vela 1)
+if i_showFVG and barstate.isconfirmed and bar_index > 2
+    float minSz = i_fvgMinATR * nz(atr14)
+    if low > high[2] and low - high[2] >= minSz
+        f_addZone(zFvg, f_newZone(bar_index - 2, low, high[2], 1, false, i_colFvgBull, "", false, (low + high[2]) / 2), i_fvgMax)
+    if high < low[2] and low[2] - high >= minSz
+        f_addZone(zFvg, f_newZone(bar_index - 2, low[2], high, -1, false, i_colFvgBear, "", false, (low[2] + high) / 2), i_fvgMax)
+
+// 3) FVG de la temporalidad HTF: mismas reglas sobre las 3 últimas velas HTF cerradas
+if i_showFVGHTF and newHTF and nClosed >= 3
+    float  aH  = array.get(hH, nClosed - 3)
+    float  aL  = array.get(hL, nClosed - 3)
+    int    aB  = array.get(hB, nClosed - 3)
+    float  cH  = array.get(hH, nClosed - 1)
+    float  cL  = array.get(hL, nClosed - 1)
+    string tag = f_tfName(htfTF) + " FVG"
+    if cL > aH
+        f_addZone(zFvgHtf, f_newZone(aB, cL, aH, 1, false, i_colFvgHtfBull, tag, true, (cL + aH) / 2), i_fvgMax)
+    if cH < aL
+        f_addZone(zFvgHtf, f_newZone(aB, aL, cH, -1, false, i_colFvgHtfBear, tag, true, (aL + cH) / 2), i_fvgMax)
+
+// 4) Order Blocks: al romper (cierre) el último swing high, el OB alcista es la última vela
+//    bajista en el origen del impulso (en o antes del mínimo del tramo). Simétrico para el bajista.
+float ph = ta.pivothigh(high, i_obLen, i_obLen)
+float pl = ta.pivotlow(low, i_obLen, i_obLen)
+var float swH     = na
+var int   swHB    = na
+var bool  swHUsed = true
+var float swL     = na
+var int   swLB    = na
+var bool  swLUsed = true
+if not na(ph)
+    swH     := ph
+    swHB    := bar_index - i_obLen
+    swHUsed := false
+if not na(pl)
+    swL     := pl
+    swLB    := bar_index - i_obLen
+    swLUsed := false
+
+if i_showOB and barstate.isconfirmed and not swHUsed and not na(swH) and close > swH
+    swHUsed := true
+    int   span = math.min(bar_index - swHB, 200)
+    int   kExt = 1
+    float ext  = low[1]
+    for k = 1 to span
+        if low[k] < ext
+            ext  := low[k]
+            kExt := k
+    int kOb = na
+    for k = kExt to kExt + 10
+        if close[k] < open[k]
+            kOb := k
+            break
+    if not na(kOb)
+        f_addZone(zOb, f_newZone(bar_index - kOb, high[kOb], low[kOb], 1, true, i_colObBull, "OB+", false,
+             (open[kOb] + close[kOb]) / 2), i_obMax)
+
+if i_showOB and barstate.isconfirmed and not swLUsed and not na(swL) and close < swL
+    swLUsed := true
+    int   span = math.min(bar_index - swLB, 200)
+    int   kExt = 1
+    float ext  = high[1]
+    for k = 1 to span
+        if high[k] > ext
+            ext  := high[k]
+            kExt := k
+    int kOb = na
+    for k = kExt to kExt + 10
+        if close[k] > open[k]
+            kOb := k
+            break
+    if not na(kOb)
+        f_addZone(zOb, f_newZone(bar_index - kOb, high[kOb], low[kOb], -1, true, i_colObBear, "OB-", false,
+             (open[kOb] + close[kOb]) / 2), i_obMax)
 
 // =====================================================================================
 // DIBUJO EN LA ÚLTIMA BARRA: velas HTF a la derecha + nivel CISD pendiente
