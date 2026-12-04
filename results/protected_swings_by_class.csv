@@ -1,0 +1,41 @@
+perfil,variante,clase,trades,expectancy_R,return_pct
+intradia_4H_15m,BASE,Forex,21,-1.6144,-29.1309
+intradia_4H_15m,BASE,Cripto,118,-0.4360,-15.8044
+intradia_4H_15m,BASE,Indices,85,-0.8095,-29.4681
+intradia_4H_15m,BASE,Commodities,101,-0.5655,-16.4063
+intradia_4H_15m,PS_SESGO (swing 1),Forex,181,-1.3686,-91.9265
+intradia_4H_15m,PS_SESGO (swing 1),Cripto,709,-0.3457,-55.5073
+intradia_4H_15m,PS_SESGO (swing 1),Indices,495,-0.9614,-88.9228
+intradia_4H_15m,PS_SESGO (swing 1),Commodities,745,-0.5168,-67.9576
+intradia_4H_15m,PS_SESGO (swing 2),Forex,180,-1.4225,-92.5806
+intradia_4H_15m,PS_SESGO (swing 2),Cripto,692,-0.3601,-55.8231
+intradia_4H_15m,PS_SESGO (swing 2),Indices,480,-0.9446,-87.5586
+intradia_4H_15m,PS_SESGO (swing 2),Commodities,724,-0.5372,-68.4416
+intradia_4H_15m,PS_SESGO_C2 (swing 1),Forex,23,-2.0126,-37.4174
+intradia_4H_15m,PS_SESGO_C2 (swing 1),Cripto,175,-0.5053,-25.1060
+intradia_4H_15m,PS_SESGO_C2 (swing 1),Indices,125,-1.4248,-58.9660
+intradia_4H_15m,PS_SESGO_C2 (swing 1),Commodities,166,-0.7116,-32.4377
+intradia_4H_15m,PS_LIBRE (swing 1),Forex,133,-1.0217,-74.9763
+intradia_4H_15m,PS_LIBRE (swing 1),Cripto,919,-0.2055,-47.3030
+intradia_4H_15m,PS_LIBRE (swing 1),Indices,459,-0.5149,-70.1609
+intradia_4H_15m,PS_LIBRE (swing 1),Commodities,944,-0.2201,-47.3223
+swing_1D_1H,BASE,Forex,8,-0.2873,-2.3232
+swing_1D_1H,BASE,Cripto,33,-0.3293,-3.5893
+swing_1D_1H,BASE,Indices,16,-0.1333,-1.1022
+swing_1D_1H,BASE,Commodities,29,0.2654,2.5548
+swing_1D_1H,PS_SESGO (swing 1),Forex,50,-0.7964,-33.3703
+swing_1D_1H,PS_SESGO (swing 1),Cripto,191,-0.3239,-18.8769
+swing_1D_1H,PS_SESGO (swing 1),Indices,138,-0.4806,-28.5140
+swing_1D_1H,PS_SESGO (swing 1),Commodities,170,-0.1308,-7.4361
+swing_1D_1H,PS_SESGO (swing 2),Forex,49,-0.6907,-29.2353
+swing_1D_1H,PS_SESGO (swing 2),Cripto,176,-0.3386,-18.0632
+swing_1D_1H,PS_SESGO (swing 2),Indices,130,-0.4543,-25.6912
+swing_1D_1H,PS_SESGO (swing 2),Commodities,168,-0.1665,-9.1825
+swing_1D_1H,PS_SESGO_C2 (swing 1),Forex,19,-1.7245,-28.3061
+swing_1D_1H,PS_SESGO_C2 (swing 1),Cripto,63,-0.4641,-8.9436
+swing_1D_1H,PS_SESGO_C2 (swing 1),Indices,37,-0.5292,-9.4992
+swing_1D_1H,PS_SESGO_C2 (swing 1),Commodities,51,-0.0128,-0.3988
+swing_1D_1H,PS_LIBRE (swing 1),Forex,65,-0.8525,-43.0651
+swing_1D_1H,PS_LIBRE (swing 1),Cripto,285,-0.0813,-8.1068
+swing_1D_1H,PS_LIBRE (swing 1),Indices,160,-0.3900,-27.4026
+swing_1D_1H,PS_LIBRE (swing 1),Commodities,266,-0.2741,-21.6847

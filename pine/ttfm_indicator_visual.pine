@@ -25,6 +25,8 @@
 //   - Fair Value Gaps (FVG) del gráfico y de la temporalidad HTF, y Order Blocks (OB)
 //     detectados tras una ruptura de estructura; cada zona se extiende hasta mitigarse y
 //     muestra su nivel del 50 % (consequent encroachment / mean threshold).
+//   - Protected highs / lows (protected swings): swing barrido (o FVG / SMT) y cierre a
+//     través de la serie de velas que lo formó; se marcan hasta que la mecha los viola.
 //   - Esta versión NO crea alertas ni proyecta niveles de Entrada / SL / TP:
 //     es solo la lectura del modelo fractal (velas HTF, sweep, sesgo y CISD).
 //
@@ -90,6 +92,22 @@ i_zoneHideDone  = input.bool(true, "Ocultar zonas mitigadas / invalidadas", grou
      tooltip = "FVG: mitigado cuando el precio lo rellena por completo. OB: invalidado cuando una vela cierra al otro lado. Si se desactiva, quedan en gris.")
 i_showCE        = input.bool(true, "Línea del 50 % (CE del FVG / mean threshold del OB)", group = G_ZONES)
 
+const string G_PS = "Protected swings"
+
+i_showPS        = input.bool(true, "Mostrar protected highs / lows", group = G_PS,
+     tooltip = "Protected low: se barre un mínimo de corto plazo (o el precio entra en un FVG alcista, o el activo correlacionado barre su mínimo = SMT) y una vela cierra por encima de la apertura de la serie de velas bajistas que formó el mínimo. Ese mínimo es la invalidación: se espera que aguante si la tendencia continúa. Protected high: simétrico.")
+i_psPiv         = input.int(1, "Velas a cada lado del swing de corto plazo", minval = 1, maxval = 10, group = G_PS,
+     tooltip = "1 = swing de 3 velas (short-term high/low).")
+i_psFvg         = input.bool(true, "Entrada en un FVG también es punto de interés", group = G_PS)
+i_psSmt         = input.bool(true, "Usar SMT (barrido solo en el activo correlacionado)", group = G_PS,
+     tooltip = "Requiere el activo correlacionado del grupo PSP / SMT.")
+i_psBiasOnly    = input.bool(false, "Solo a favor del sesgo HTF (C3)", group = G_PS)
+i_psMaxAge      = input.int(48, "Velas máx. para confirmar tras el barrido", minval = 1, maxval = 500, group = G_PS)
+i_psMax         = input.int(3, "Nº de protected swings visibles por lado", minval = 1, maxval = 20, group = G_PS)
+i_psShowLvl     = input.bool(true, "Mostrar el nivel de cierre que lo confirmó", group = G_PS)
+i_psHideBroken  = input.bool(false, "Ocultar los violados (failure swings)", group = G_PS,
+     tooltip = "Un protected swing se viola cuando la mecha lo supera. Si no se ocultan, quedan en gris con una ✕.")
+
 i_nCandles      = input.int(4, "Nº de velas HTF a dibujar", minval = 2, maxval = 10, group = G_VIS)
 i_rightOffset   = input.int(8, "Desplazamiento a la derecha (barras)", minval = 2, maxval = 100, group = G_VIS)
 i_cWidth        = input.int(5, "Ancho de cada vela HTF (barras, impar)", minval = 1, maxval = 21, step = 2, group = G_VIS)
@@ -140,6 +158,8 @@ i_colObBull     = input.color(#2962ff, "Order Block alcista", group = G_COL)
 i_colObBear     = input.color(#ff9800, "Order Block bajista", group = G_COL)
 i_colDone       = input.color(#787b86, "Zonas mitigadas", group = G_COL)
 i_zoneTransp    = input.int(82, "Transparencia de FVG / OB", minval = 0, maxval = 100, group = G_COL)
+i_colPL         = input.color(#00897b, "Protected low", group = G_COL)
+i_colPH         = input.color(#c2185b, "Protected high", group = G_COL)
 
 // =====================================================================================
 // FUNCIONES DE LÓGICA (reutilizables tal cual en ttfm_strategy.pine)
@@ -735,6 +755,217 @@ if i_showOB and barstate.isconfirmed and not swLUsed and not na(swL) and close <
              (open[kOb] + close[kOb]) / 2), i_obMax)
 
 // =====================================================================================
+// PROTECTED SWINGS (protected highs / lows, vídeo de TTrades)
+// Protected low: 1) punto de interés: se barre el último mínimo de corto plazo, el precio
+//    entra en un FVG alcista, o (SMT) el activo correlacionado barre su mínimo y este no;
+//    2) se sigue el mínimo que se forma y la serie de velas bajistas que lo hizo;
+//    3) una vela cierra por encima de la apertura de esa serie -> el mínimo queda protegido.
+// Se viola cuando la mecha lo supera (failure swing). Protected high: simétrico.
+// Misma lógica que backtest/protected_swing_test.py.
+// =====================================================================================
+type PSwing
+    line  ln
+    line  lvlLn
+    label lb
+    float px
+    int   dir
+    bool  broken = false
+
+// serie de velas bajistas / alcistas más reciente (no se consume, a diferencia del CISD)
+var float psBearRunO = na
+var int   psBearRunB = na
+var float psBullRunO = na
+var int   psBullRunB = na
+if close < open and not (close[1] < open[1])
+    psBearRunO := open
+    psBearRunB := bar_index
+if close > open and not (close[1] > open[1])
+    psBullRunO := open
+    psBullRunB := bar_index
+
+// swings de corto plazo propios y del activo correlacionado
+float psPH  = ta.pivothigh(high, i_psPiv, i_psPiv)
+float psPL  = ta.pivotlow(low, i_psPiv, i_psPiv)
+float psSPH = ta.pivothigh(smtHi, i_psPiv, i_psPiv)
+float psSPL = ta.pivotlow(smtLo, i_psPiv, i_psPiv)
+var float psSwH  = na
+var float psSwL  = na
+var float psSSwH = na
+var float psSSwL = na
+if not na(psPH)
+    psSwH := psPH
+if not na(psPL)
+    psSwL := psPL
+if not na(psSPH)
+    psSSwH := psSPH
+if not na(psSPL)
+    psSSwL := psSPL
+
+bool psArmBull = not na(psSwL) and low < psSwL
+bool psArmBear = not na(psSwH) and high > psSwH
+// SMT: el correlacionado barre su swing y este gráfico no
+bool psSmtBull = smtOn and i_psSmt and not na(psSSwL) and smtLo < psSSwL
+bool psSmtBear = smtOn and i_psSmt and not na(psSSwH) and smtHi > psSSwH
+if psArmBull
+    psSwL := na
+if psArmBear
+    psSwH := na
+if psSmtBull
+    psSSwL := na
+if psSmtBear
+    psSSwH := na
+psArmBull := psArmBull or psSmtBull
+psArmBear := psArmBear or psSmtBear
+
+// FVG activos para el punto de interés (independientes de los que se dibujan)
+var array<float> psFbT = array.new<float>()
+var array<float> psFbB = array.new<float>()
+var array<float> psFsT = array.new<float>()
+var array<float> psFsB = array.new<float>()
+if i_psFvg
+    int nb = array.size(psFbT)
+    if nb > 0
+        for i = nb - 1 to 0
+            if low <= array.get(psFbT, i)
+                psArmBull := true
+            if low <= array.get(psFbB, i)
+                array.remove(psFbT, i)
+                array.remove(psFbB, i)
+    int ns = array.size(psFsT)
+    if ns > 0
+        for i = ns - 1 to 0
+            if high >= array.get(psFsB, i)
+                psArmBear := true
+            if high >= array.get(psFsT, i)
+                array.remove(psFsT, i)
+                array.remove(psFsB, i)
+    if barstate.isconfirmed and bar_index > 2
+        if low > high[2]
+            array.push(psFbT, low)
+            array.push(psFbB, high[2])
+            if array.size(psFbT) > 10
+                array.shift(psFbT)
+                array.shift(psFbB)
+        if high < low[2]
+            array.push(psFsT, low[2])
+            array.push(psFsB, high)
+            if array.size(psFsT) > 10
+                array.shift(psFsT)
+                array.shift(psFsB)
+
+// Candidato -> protected swing. d = 1 (protected low) / -1 (protected high).
+// runO/runB: serie de velas contrarias más reciente (bajistas para d = 1).
+f_psEngine(int d, bool arm, float runO, int runB, bool ok, int maxAge) =>
+    var bool  active = false
+    var float ext    = na
+    var int   extB   = na
+    var float lvl    = na
+    var int   lvlB   = na
+    var int   age    = 0
+    bool  fired = false
+    float fExt  = na
+    int   fExtB = na
+    float fLvl  = na
+    int   fLvlB = na
+    float px = d == 1 ? low : high
+    if arm and not active
+        active := true
+        ext    := px
+        extB   := bar_index
+        lvl    := na(runO) ? open : runO
+        lvlB   := na(runO) ? bar_index : runB
+        age    := 0
+    if active
+        age += 1
+        if d == 1 ? low < ext : high > ext
+            ext  := px
+            extB := bar_index
+            if not na(runO)
+                lvl  := runO
+                lvlB := runB
+            age := 1
+        if ok and not na(lvl) and (d == 1 ? close > lvl : close < lvl)
+            fired  := true
+            fExt   := ext
+            fExtB  := extB
+            fLvl   := lvl
+            fLvlB  := lvlB
+            active := false
+        else if age > maxAge
+            active := false
+    [fired, fExt, fExtB, fLvl, fLvlB]
+
+f_psDelete(PSwing p) =>
+    line.delete(p.ln)
+    if not na(p.lvlLn)
+        line.delete(p.lvlLn)
+    label.delete(p.lb)
+    true
+
+f_psAdd(array<PSwing> ps, int d, float px, int pxB, float lvl, int lvlB, color col) =>
+    line ln = line.new(pxB, px, bar_index + 1, px, xloc = xloc.bar_index, color = col, width = 2)
+    line lv = na
+    if i_psShowLvl
+        lv := line.new(lvlB, lvl, bar_index, lvl, xloc = xloc.bar_index, color = color.new(col, 40),
+             style = line.style_dashed, width = 1)
+    label lb = label.new(pxB, px, d == 1 ? "PL" : "PH", xloc = xloc.bar_index, yloc = yloc.price,
+         style = d == 1 ? label.style_label_up : label.style_label_down, color = color.new(color.black, 100),
+         textcolor = col, size = size.small,
+         tooltip = d == 1 ? "Protected low: debe aguantar si la tendencia alcista continúa" : "Protected high: debe aguantar si la tendencia bajista continúa")
+    array.push(ps, PSwing.new(ln, lv, lb, px, d))
+    if array.size(ps) > i_psMax
+        f_psDelete(array.shift(ps))
+    array.size(ps)
+
+// extiende los activos y marca los violados (la mecha supera el swing)
+f_psUpdate(array<PSwing> ps) =>
+    int n = array.size(ps)
+    if n > 0
+        for i = n - 1 to 0
+            PSwing p = array.get(ps, i)
+            if not p.broken
+                if p.dir == 1 ? low < p.px : high > p.px
+                    p.broken := true
+                    if i_psHideBroken
+                        f_psDelete(p)
+                        array.remove(ps, i)
+                    else
+                        line.set_x2(p.ln, bar_index)
+                        line.set_color(p.ln, color.new(i_colDone, 40))
+                        line.set_style(p.ln, line.style_dashed)
+                        label.set_text(p.lb, (p.dir == 1 ? "PL" : "PH") + " ✕")
+                        label.set_textcolor(p.lb, i_colDone)
+                else
+                    line.set_x2(p.ln, bar_index + 1)
+    n
+
+var array<PSwing> psLows  = array.new<PSwing>()
+var array<PSwing> psHighs = array.new<PSwing>()
+f_psUpdate(psLows)
+f_psUpdate(psHighs)
+
+[psBullNew, psBullPx, psBullB, psBullLvl, psBullLvlB] = f_psEngine(1, psArmBull, psBearRunO, psBearRunB, confirmOk, i_psMaxAge)
+[psBearNew, psBearPx, psBearB, psBearLvl, psBearLvlB] = f_psEngine(-1, psArmBear, psBullRunO, psBullRunB, confirmOk, i_psMaxAge)
+bool psBullOk = psBullNew and (not i_psBiasOnly or (biasActive and bias == 1))
+bool psBearOk = psBearNew and (not i_psBiasOnly or (biasActive and bias == -1))
+if i_showPS and psBullOk
+    f_psAdd(psLows, 1, psBullPx, psBullB, psBullLvl, psBullLvlB, i_colPL)
+if i_showPS and psBearOk
+    f_psAdd(psHighs, -1, psBearPx, psBearB, psBearLvl, psBearLvlB, i_colPH)
+
+// último protected low / high vigente (para el Dashboard)
+var float psLastPL = na
+var float psLastPH = na
+if psBullOk
+    psLastPL := psBullPx
+if psBearOk
+    psLastPH := psBearPx
+if not na(psLastPL) and low < psLastPL
+    psLastPL := na
+if not na(psLastPH) and high > psLastPH
+    psLastPH := na
+
+// =====================================================================================
 // DIBUJO EN LA ÚLTIMA BARRA: velas HTF a la derecha + nivel CISD pendiente
 // (se borran y redibujan en cada actualización)
 // =====================================================================================
@@ -924,7 +1155,7 @@ f_tableSize(string s) =>
         => size.small
 
 // La tabla solo se crea si el Dashboard está activado; desactivado, no se dibuja nada.
-var table tbl = i_showTable ? table.new(f_tablePos(i_tablePos), 2, 6, bgcolor = color.new(#131722, 15),
+var table tbl = i_showTable ? table.new(f_tablePos(i_tablePos), 2, 7, bgcolor = color.new(#131722, 15),
      frame_color = color.new(#787b86, 50), frame_width = 1, border_color = color.new(#787b86, 80), border_width = 1) : na
 
 if barstate.islast and i_showTable and not na(tbl)
@@ -947,6 +1178,11 @@ if barstate.islast and i_showTable and not na(tbl)
     if i_tableTimer
         table.cell(tbl, 0, 5, "Cierre HTF", text_color = i_colText, text_size = tsz, text_halign = text.align_left)
         table.cell(tbl, 1, 5, tmrTxt, text_color = color.white, text_size = tsz, text_halign = text.align_left)
+    if i_showPS
+        string psTxt = "PL " + (na(psLastPL) ? "-" : str.tostring(psLastPL, format.mintick)) +
+             "  /  PH " + (na(psLastPH) ? "-" : str.tostring(psLastPH, format.mintick))
+        table.cell(tbl, 0, 6, "Protegidos", text_color = i_colText, text_size = tsz, text_halign = text.align_left)
+        table.cell(tbl, 1, 6, psTxt, text_color = color.white, text_size = tsz, text_halign = text.align_left)
 
 // Valores en la ventana de datos (útil para depurar / comparar con Python)
 plot(bias,       "TTFM sesgo",      display = display.data_window)

@@ -83,3 +83,35 @@ Grupo de ajustes **"FVG / Order Blocks"**:
 - Cada zona se extiende a la derecha hasta mitigarse (FVG rellenado por completo; OB con cierre
   al otro lado) y se oculta o queda en gris, según el ajuste. Línea discontinua del 50 %
   (consequent encroachment del FVG / mean threshold del OB).
+
+## Protected swings (protected highs / lows)
+
+Basado en el vídeo de TTrades sobre *protected swings*. Grupo de ajustes **"Protected swings"**.
+
+**Regla (protected low; el high es simétrico):**
+1. **Punto de interés.** Cualquiera de estos tres:
+   - se barre el último mínimo de corto plazo (swing de 3 velas por defecto);
+   - el precio entra en un FVG alcista;
+   - SMT: el activo correlacionado barre su mínimo y este gráfico no.
+2. **Seguimiento.** Se sigue el mínimo que se forma y la **serie de velas bajistas** que lo hizo.
+3. **Confirmación.** Una vela cierra por encima de la apertura de esa serie. El mínimo queda **protegido** y es la invalidación de la tendencia.
+4. **Violación.** Si la mecha lo supera, pasa a ser un *failure swing*: queda en gris con ✕, u oculto si así se configura.
+
+**En el gráfico:**
+- Línea gruesa "PL" (verde azulado) o "PH" (magenta), extendida hasta que se viola.
+- Línea discontinua con el nivel de cierre que la confirmó.
+- Fila **"Protegidos"** en el Dashboard con el último PL y PH vigentes.
+
+**Opciones:**
+- Longitud del swing de corto plazo.
+- Usar o no los FVG y el SMT como punto de interés.
+- Mostrar solo los swings a favor del sesgo HTF (C3).
+- Ventana máxima para confirmar.
+- Nº de swings visibles.
+- Ocultar los violados.
+
+**Backtest** (`backtest/protected_swing_test.py`, resultados en `results/protected_swings_comparison.csv`):
+- Entrar en cada nuevo protected swing a favor del sesgo C2→C3, con SL en el swing y TP a 2R, **no mejora** el modelo.
+- Multiplica el nº de operaciones (325 → ~2.100 en 4H→15m) con stops igual de ajustados (~0,35 %), así que los costes pesan todavía más.
+- Sin costes queda en torno a 0R por operación.
+- El concepto aporta lectura de la invalidación; no aporta ventaja estadística como señal mecánica.
