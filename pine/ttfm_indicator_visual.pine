@@ -27,6 +27,10 @@
 //     muestra su nivel del 50 % (consequent encroachment / mean threshold).
 //   - Protected highs / lows (protected swings): swing barrido (o FVG / SMT) y cierre a
 //     través de la serie de velas que lo formó; se marcan hasta que la mecha los viola.
+//   - Estilo del TTFM de TTrades: Dashboard de texto abajo a la derecha (símbolo, modelo,
+//     cuenta regresiva con días, sesgo y SMT automático con dos activos correlacionados),
+//     protected swings como punto + nivel CISD, liquidez (swings sin barrer) y equilibrio
+//     (50 %) de C2.
 //   - Esta versión NO crea alertas ni proyecta niveles de Entrada / SL / TP:
 //     es solo la lectura del modelo fractal (velas HTF, sweep, sesgo y CISD).
 //
@@ -73,7 +77,9 @@ const string G_DASH = "Dashboard"
 
 i_showTable     = input.bool(true, "Activar Dashboard", group = G_DASH,
      tooltip = "Muestra u oculta el panel con la temporalidad HTF, el sesgo, el estado del setup, las velas transcurridas de C3 y el tiempo que falta para el cierre de la vela HTF.")
-i_tablePos      = input.string("Arriba derecha", "Posición", options = ["Arriba derecha", "Arriba izquierda", "Abajo derecha", "Abajo izquierda"], group = G_DASH)
+i_dashStyle     = input.string("TTrades (texto)", "Estilo", options = ["TTrades (texto)", "Tabla"], group = G_DASH,
+     tooltip = "TTrades: texto sin fondo (símbolo, modelo, cuenta regresiva, sesgo, SMT). Tabla: panel con fondo oscuro.")
+i_tablePos      = input.string("Abajo derecha", "Posición", options = ["Arriba derecha", "Arriba izquierda", "Abajo derecha", "Abajo izquierda"], group = G_DASH)
 i_tableSize     = input.string("Pequeño", "Tamaño del texto", options = ["Diminuto", "Pequeño", "Normal", "Grande"], group = G_DASH)
 i_tableTimer    = input.bool(true, "Mostrar cuenta regresiva de la vela HTF", group = G_DASH)
 
@@ -103,10 +109,21 @@ i_psSmt         = input.bool(true, "Usar SMT (barrido solo en el activo correlac
      tooltip = "Requiere el activo correlacionado del grupo PSP / SMT.")
 i_psBiasOnly    = input.bool(false, "Solo a favor del sesgo HTF (C3)", group = G_PS)
 i_psMaxAge      = input.int(48, "Velas máx. para confirmar tras el barrido", minval = 1, maxval = 500, group = G_PS)
-i_psMax         = input.int(3, "Nº de protected swings visibles por lado", minval = 1, maxval = 20, group = G_PS)
+i_psStyle       = input.string("Punto + nivel CISD (TTrades)", "Estilo", options = ["Punto + nivel CISD (TTrades)", "Línea hasta violarse"], group = G_PS,
+     tooltip = "TTrades: un punto sobre el máximo protegido (o bajo el mínimo) y una línea en el nivel CISD que lo confirmó. Línea: el swing se prolonga hasta que se viola.")
+i_psMax         = input.int(5, "Nº de protected swings visibles por lado", minval = 1, maxval = 20, group = G_PS)
 i_psShowLvl     = input.bool(true, "Mostrar el nivel de cierre que lo confirmó", group = G_PS)
 i_psHideBroken  = input.bool(false, "Ocultar los violados (failure swings)", group = G_PS,
-     tooltip = "Un protected swing se viola cuando la mecha lo supera. Si no se ocultan, quedan en gris con una ✕.")
+     tooltip = "Un protected swing se viola cuando la mecha lo supera. Si no se ocultan, quedan en gris.")
+
+const string G_LIQ = "Liquidez / equilibrio"
+
+i_showLiq       = input.bool(true, "Líneas de liquidez (swings sin barrer)", group = G_LIQ,
+     tooltip = "Máximos y mínimos de swing que aún no se han barrido (objetivos de liquidez). La línea termina en la vela que los barre.")
+i_liqPiv        = input.int(3, "Velas a cada lado del swing de liquidez", minval = 1, maxval = 20, group = G_LIQ)
+i_liqMax        = input.int(2, "Nº de niveles sin barrer por lado", minval = 1, maxval = 10, group = G_LIQ)
+i_showEq        = input.bool(true, "Equilibrio (50 %) de C2, punteado", group = G_LIQ,
+     tooltip = "Mitad del rango de la última vela HTF cerrada (C2), desde la apertura de la vela actual hasta las velas HTF de la derecha.")
 
 i_nCandles      = input.int(4, "Nº de velas HTF a dibujar", minval = 2, maxval = 10, group = G_VIS)
 i_rightOffset   = input.int(8, "Desplazamiento a la derecha (barras)", minval = 2, maxval = 100, group = G_VIS)
@@ -130,15 +147,19 @@ i_showBg        = input.bool(false, "Sombrear fondo con el sesgo durante C3", gr
 i_showCISD      = input.bool(true, "Mostrar CISD (línea + punto)", group = G_VIS)
 
 i_useSmt        = input.bool(true, "Detectar PSP (divergencia SMT)", group = G_SMT)
-i_smtSym        = input.symbol("", "Activo correlacionado", group = G_SMT,
-     tooltip = "Ej.: NQ ↔ ES, EURUSD ↔ GBPUSD, BTCUSDT ↔ ETHUSDT. Vacío = sin PSP. PSP: la vela C2 barre el extremo de C1 en este gráfico pero no en el activo correlacionado (o al revés).")
+i_smtAuto       = input.bool(true, "SMT automático (pares de TTrades)", group = G_SMT,
+     tooltip = "Si no se indica ningún activo manual: ES ↔ NQ, YM · NQ ↔ ES, YM · YM ↔ ES, NQ · RTY ↔ ES, NQ · CL ↔ RB, HO · GC ↔ SI, HG · SI ↔ GC, HG · 6E ↔ 6B, DX · EURUSD ↔ GBPUSD, DXY · GBPUSD ↔ EURUSD, DXY · BTC ↔ ETH · ETH ↔ BTC.")
+i_smtSym        = input.symbol("", "Activo correlacionado 1 (manual)", group = G_SMT,
+     tooltip = "Vacío = automático. PSP: la vela C2 barre el extremo de C1 en este gráfico pero no en el activo correlacionado (o al revés).")
+i_smtSym2       = input.symbol("", "Activo correlacionado 2 (manual)", group = G_SMT)
+i_smtInv2       = input.bool(false, "Activo 2 con correlación inversa (p. ej. DXY)", group = G_SMT)
 
 i_colBull       = input.color(#8bb887, "Cuerpo vela HTF alcista", group = G_COL)
-i_colBear       = input.color(#444444, "Cuerpo vela HTF bajista", group = G_COL)
+i_colBear       = input.color(#000000, "Cuerpo vela HTF bajista", group = G_COL)
 i_colBorder     = input.color(#000000, "Borde y mechas HTF (en tema oscuro usa un gris claro)", group = G_COL)
 i_colTimeTxt    = input.color(#787b86, "Texto de horas HTF", group = G_COL)
 i_colSweepLine  = input.color(#000000, "Línea del sweep", group = G_COL)
-i_colPSP        = input.color(#f2c744, "Línea PSP", group = G_COL)
+i_colPSP        = input.color(#f0a500, "Línea PSP", group = G_COL)
 i_colSep        = input.color(#9fb3e8, "Separadores HTF", group = G_COL)
 i_colBox        = input.color(#9fb3e8, "Caja apertura→mecha", group = G_COL)
 i_colOpenLine   = input.color(#9598a1, "Línea de apertura HTF", group = G_COL)
@@ -158,8 +179,10 @@ i_colObBull     = input.color(#2962ff, "Order Block alcista", group = G_COL)
 i_colObBear     = input.color(#ff9800, "Order Block bajista", group = G_COL)
 i_colDone       = input.color(#787b86, "Zonas mitigadas", group = G_COL)
 i_zoneTransp    = input.int(82, "Transparencia de FVG / OB", minval = 0, maxval = 100, group = G_COL)
-i_colPL         = input.color(#00897b, "Protected low", group = G_COL)
-i_colPH         = input.color(#c2185b, "Protected high", group = G_COL)
+i_colPL         = input.color(#089981, "Protected low", group = G_COL)
+i_colPH         = input.color(#f23645, "Protected high", group = G_COL)
+i_colLiq        = input.color(#000000, "Líneas de liquidez (en tema oscuro usa un gris claro)", group = G_COL)
+i_colEq         = input.color(#000000, "Equilibrio 50 % de C2", group = G_COL)
 
 // =====================================================================================
 // FUNCIONES DE LÓGICA (reutilizables tal cual en ttfm_strategy.pine)
@@ -177,21 +200,86 @@ f_autoHTF(simple string sel) =>
          s <= 3600  ? "D"   :
          s <= 14400 ? "W"   : "M"
 
-// Nombre corto de la temporalidad: "240" -> "4H", "15" -> "15m", "D" -> "D"...
+// Nombre corto de la temporalidad: "240" -> "4H", "15" -> "15m", "D" -> "1D", "M" -> "1M"...
 f_tfName(simple string tf) =>
     int s = timeframe.in_seconds(tf)
     s < 3600 ? str.tostring(int(s / 60)) + "m" :
          s < 86400 ? str.tostring(int(s / 3600)) + "H" :
-         s == 86400 ? "D" :
-         s == 604800 ? "W" : "M"
+         s < 604800 ? str.tostring(int(s / 86400)) + "D" :
+         s < 2419200 ? str.tostring(int(s / 604800)) + "W" : str.tostring(math.max(1, int(s / 2592000))) + "M"
 
-// Cuenta regresiva hh:mm:ss
+// Cuenta regresiva [dD ]hh:mm:ss (como TTrades: "20D 07:28:28")
 f_fmtTimer(int ms) =>
     int v  = math.max(ms, 0)
+    int dd = int(v / 86400000)
+    v := v % 86400000
     int hh = int(v / 3600000)
     int mm = int((v % 3600000) / 60000)
     int ss = int((v % 60000) / 1000)
-    str.tostring(hh) + ":" + (mm < 10 ? "0" : "") + str.tostring(mm) + ":" + (ss < 10 ? "0" : "") + str.tostring(ss)
+    (dd > 0 ? str.tostring(dd) + "D " : "") + (hh < 10 ? "0" : "") + str.tostring(hh) + ":" +
+         (mm < 10 ? "0" : "") + str.tostring(mm) + ":" + (ss < 10 ? "0" : "") + str.tostring(ss)
+
+// Activos correlacionados automáticos para SMT (pares habituales de TTrades).
+// Devuelve [activo1, activo2, activo2 con correlación inversa]
+f_autoSmt() =>
+    string r  = syminfo.root
+    string tk = syminfo.ticker
+    string a  = ""
+    string b  = ""
+    bool   iv = false
+    if r == "ES" or r == "MES"
+        a := "CME_MINI:NQ1!"
+        b := "CBOT_MINI:YM1!"
+    else if r == "NQ" or r == "MNQ"
+        a := "CME_MINI:ES1!"
+        b := "CBOT_MINI:YM1!"
+    else if r == "YM" or r == "MYM"
+        a := "CME_MINI:ES1!"
+        b := "CME_MINI:NQ1!"
+    else if r == "RTY" or r == "M2K"
+        a := "CME_MINI:ES1!"
+        b := "CME_MINI:NQ1!"
+    else if r == "CL" or r == "MCL"
+        a := "NYMEX:RB1!"
+        b := "NYMEX:HO1!"
+    else if r == "RB"
+        a := "NYMEX:CL1!"
+        b := "NYMEX:HO1!"
+    else if r == "HO"
+        a := "NYMEX:CL1!"
+        b := "NYMEX:RB1!"
+    else if r == "GC" or r == "MGC"
+        a := "COMEX:SI1!"
+        b := "COMEX:HG1!"
+    else if r == "SI" or r == "SIL"
+        a := "COMEX:GC1!"
+        b := "COMEX:HG1!"
+    else if r == "6E" or r == "M6E"
+        a := "CME:6B1!"
+        b := "ICEUS:DX1!"
+        iv := true
+    else if r == "6B" or r == "M6B"
+        a := "CME:6E1!"
+        b := "ICEUS:DX1!"
+        iv := true
+    else if tk == "EURUSD"
+        a := "FX:GBPUSD"
+        b := "TVC:DXY"
+        iv := true
+    else if tk == "GBPUSD"
+        a := "FX:EURUSD"
+        b := "TVC:DXY"
+        iv := true
+    else if str.startswith(tk, "BTC")
+        a := "BINANCE:ETHUSDT"
+    else if str.startswith(tk, "ETH")
+        a := "BINANCE:BTCUSDT"
+    [a, b, iv]
+
+// "NYMEX:RB1!" -> "RB1!"
+f_shortSym(string sym) =>
+    array<string> parts = str.split(sym, ":")
+    array.size(parts) > 0 ? array.get(parts, array.size(parts) - 1) : sym
 
 // Constructor manual de velas HTF (sin request.security).
 // Debe llamarse en TODAS las barras (ámbito global).
@@ -519,10 +607,23 @@ int  htfCloseT = useNY ? nyOpenT + tfMs : tvCloseT
 [htfClosed, curO, curH, curL, curC, curT, curB, curHB, curLB, pO, pH, pL, pC, pT, pB, pHB, pLB] = f_htfCandle(isNewHTF, htfOpenT)
 
 // --- activo correlacionado (PSP) ---
-bool   smtOn     = i_useSmt and i_smtSym != ""
-string smtTicker = i_smtSym == "" ? syminfo.tickerid : i_smtSym
-[smtHi, smtLo]   = request.security(smtTicker, timeframe.period, [high, low], lookahead = barmerge.lookahead_off)
+[autoS1, autoS2, autoInv2] = f_autoSmt()
+bool   smtManual = i_smtSym != "" or i_smtSym2 != ""
+string smtSym1   = smtManual ? i_smtSym : i_smtAuto ? autoS1 : ""
+string smtSym2   = smtManual ? i_smtSym2 : i_smtAuto ? autoS2 : ""
+bool   smtInv2   = smtManual ? i_smtInv2 : autoInv2
+bool   smtOn1    = i_useSmt and smtSym1 != ""
+bool   smtOn2    = i_useSmt and smtSym2 != ""
+bool   smtOn     = smtOn1 or smtOn2
+[smtHi, smtLo]   = request.security(smtSym1 == "" ? syminfo.tickerid : smtSym1, timeframe.period, [high, low],
+     lookahead = barmerge.lookahead_off, ignore_invalid_symbol = true)
+[smtHi2r, smtLo2r] = request.security(smtSym2 == "" ? syminfo.tickerid : smtSym2, timeframe.period, [high, low],
+     lookahead = barmerge.lookahead_off, ignore_invalid_symbol = true)
+// correlación inversa (DXY): se invierte el precio para que la comparación de extremos sea la misma
+float smtHi2 = smtInv2 ? -smtLo2r : smtHi2r
+float smtLo2 = smtInv2 ? -smtHi2r : smtLo2r
 [curSH, curSL, pSH, pSL] = f_corrCandle(isNewHTF and bar_index > 0, smtHi, smtLo)
+[curSH2, curSL2, pSH2, pSL2] = f_corrCandle(isNewHTF and bar_index > 0, smtHi2, smtLo2)
 
 // Historial de velas HTF cerradas (la última = C2, la penúltima = C1)
 var array<float> hO = array.new<float>()
@@ -535,6 +636,8 @@ var array<int>   hHB = array.new<int>()
 var array<int>   hLB = array.new<int>()
 var array<float> hSH = array.new<float>()
 var array<float> hSL = array.new<float>()
+var array<float> hSH2 = array.new<float>()
+var array<float> hSL2 = array.new<float>()
 int keepN = math.max(i_nCandles, 3) + 2
 if htfClosed
     array.push(hO, pO)
@@ -547,6 +650,8 @@ if htfClosed
     array.push(hLB, pLB)
     array.push(hSH, pSH)
     array.push(hSL, pSL)
+    array.push(hSH2, pSH2)
+    array.push(hSL2, pSL2)
     if array.size(hO) > keepN
         array.shift(hO)
         array.shift(hH)
@@ -558,6 +663,8 @@ if htfClosed
         array.shift(hLB)
         array.shift(hSH)
         array.shift(hSL)
+        array.shift(hSH2)
+        array.shift(hSL2)
 
 int nClosed = array.size(hO)
 float c1H = na
@@ -786,12 +893,16 @@ if close > open and not (close[1] > open[1])
 // swings de corto plazo propios y del activo correlacionado
 float psPH  = ta.pivothigh(high, i_psPiv, i_psPiv)
 float psPL  = ta.pivotlow(low, i_psPiv, i_psPiv)
-float psSPH = ta.pivothigh(smtHi, i_psPiv, i_psPiv)
-float psSPL = ta.pivotlow(smtLo, i_psPiv, i_psPiv)
-var float psSwH  = na
-var float psSwL  = na
-var float psSSwH = na
-var float psSSwL = na
+float psSPH  = ta.pivothigh(smtHi, i_psPiv, i_psPiv)
+float psSPL  = ta.pivotlow(smtLo, i_psPiv, i_psPiv)
+float psSPH2 = ta.pivothigh(smtHi2, i_psPiv, i_psPiv)
+float psSPL2 = ta.pivotlow(smtLo2, i_psPiv, i_psPiv)
+var float psSwH   = na
+var float psSwL   = na
+var float psSSwH  = na
+var float psSSwL  = na
+var float psSSwH2 = na
+var float psSSwL2 = na
 if not na(psPH)
     psSwH := psPH
 if not na(psPL)
@@ -800,20 +911,32 @@ if not na(psSPH)
     psSSwH := psSPH
 if not na(psSPL)
     psSSwL := psSPL
+if not na(psSPH2)
+    psSSwH2 := psSPH2
+if not na(psSPL2)
+    psSSwL2 := psSPL2
 
 bool psArmBull = not na(psSwL) and low < psSwL
 bool psArmBear = not na(psSwH) and high > psSwH
 // SMT: el correlacionado barre su swing y este gráfico no
-bool psSmtBull = smtOn and i_psSmt and not na(psSSwL) and smtLo < psSSwL
-bool psSmtBear = smtOn and i_psSmt and not na(psSSwH) and smtHi > psSSwH
+bool psSmtBull1 = smtOn1 and i_psSmt and not na(psSSwL) and smtLo < psSSwL
+bool psSmtBear1 = smtOn1 and i_psSmt and not na(psSSwH) and smtHi > psSSwH
+bool psSmtBull2 = smtOn2 and i_psSmt and not na(psSSwL2) and smtLo2 < psSSwL2
+bool psSmtBear2 = smtOn2 and i_psSmt and not na(psSSwH2) and smtHi2 > psSSwH2
+bool psSmtBull  = psSmtBull1 or psSmtBull2
+bool psSmtBear  = psSmtBear1 or psSmtBear2
 if psArmBull
     psSwL := na
 if psArmBear
     psSwH := na
-if psSmtBull
+if psSmtBull1
     psSSwL := na
-if psSmtBear
+if psSmtBear1
     psSSwH := na
+if psSmtBull2
+    psSSwL2 := na
+if psSmtBear2
+    psSSwH2 := na
 psArmBull := psArmBull or psSmtBull
 psArmBear := psArmBear or psSmtBear
 
@@ -896,22 +1019,32 @@ f_psEngine(int d, bool arm, float runO, int runB, bool ok, int maxAge) =>
     [fired, fExt, fExtB, fLvl, fLvlB]
 
 f_psDelete(PSwing p) =>
-    line.delete(p.ln)
+    if not na(p.ln)
+        line.delete(p.ln)
     if not na(p.lvlLn)
         line.delete(p.lvlLn)
     label.delete(p.lb)
     true
 
 f_psAdd(array<PSwing> ps, int d, float px, int pxB, float lvl, int lvlB, color col) =>
-    line ln = line.new(pxB, px, bar_index + 1, px, xloc = xloc.bar_index, color = col, width = 2)
+    bool   tt  = i_psStyle == "Punto + nivel CISD (TTrades)"
+    string tip = d == 1 ? "Protected low: debe aguantar si la tendencia alcista continúa" : "Protected high: debe aguantar si la tendencia bajista continúa"
+    line ln = na
     line lv = na
-    if i_psShowLvl
-        lv := line.new(lvlB, lvl, bar_index, lvl, xloc = xloc.bar_index, color = color.new(col, 40),
-             style = line.style_dashed, width = 1)
-    label lb = label.new(pxB, px, d == 1 ? "PL" : "PH", xloc = xloc.bar_index, yloc = yloc.price,
-         style = d == 1 ? label.style_label_up : label.style_label_down, color = color.new(color.black, 100),
-         textcolor = col, size = size.small,
-         tooltip = d == 1 ? "Protected low: debe aguantar si la tendencia alcista continúa" : "Protected high: debe aguantar si la tendencia bajista continúa")
+    label lb = na
+    if tt
+        // estilo TTrades: punto sobre el máximo / bajo el mínimo y línea continua en el nivel CISD
+        lv := line.new(lvlB, lvl, bar_index, lvl, xloc = xloc.bar_index, color = col, width = 2)
+        lb := label.new(pxB, px, "", xloc = xloc.bar_index, yloc = d == 1 ? yloc.belowbar : yloc.abovebar,
+             style = label.style_circle, color = col, size = size.tiny, tooltip = tip)
+    else
+        ln := line.new(pxB, px, bar_index + 1, px, xloc = xloc.bar_index, color = col, width = 2)
+        if i_psShowLvl
+            lv := line.new(lvlB, lvl, bar_index, lvl, xloc = xloc.bar_index, color = color.new(col, 40),
+                 style = line.style_dashed, width = 1)
+        lb := label.new(pxB, px, d == 1 ? "PL" : "PH", xloc = xloc.bar_index, yloc = yloc.price,
+             style = d == 1 ? label.style_label_up : label.style_label_down, color = color.new(color.black, 100),
+             textcolor = col, size = size.small, tooltip = tip)
     array.push(ps, PSwing.new(ln, lv, lb, px, d))
     if array.size(ps) > i_psMax
         f_psDelete(array.shift(ps))
@@ -929,13 +1062,18 @@ f_psUpdate(array<PSwing> ps) =>
                     if i_psHideBroken
                         f_psDelete(p)
                         array.remove(ps, i)
+                    else if na(p.ln)
+                        // estilo TTrades: el punto pasa a gris
+                        label.set_color(p.lb, color.new(i_colDone, 30))
+                        if not na(p.lvlLn)
+                            line.set_color(p.lvlLn, color.new(i_colDone, 40))
                     else
                         line.set_x2(p.ln, bar_index)
                         line.set_color(p.ln, color.new(i_colDone, 40))
                         line.set_style(p.ln, line.style_dashed)
                         label.set_text(p.lb, (p.dir == 1 ? "PL" : "PH") + " ✕")
                         label.set_textcolor(p.lb, i_colDone)
-                else
+                else if not na(p.ln)
                     line.set_x2(p.ln, bar_index + 1)
     n
 
@@ -964,6 +1102,57 @@ if not na(psLastPL) and low < psLastPL
     psLastPL := na
 if not na(psLastPH) and high > psLastPH
     psLastPH := na
+
+// =====================================================================================
+// LIQUIDEZ: máximos / mínimos de swing aún sin barrer (líneas negras, como en TTrades)
+// La línea se prolonga hasta la vela que barre el nivel y ahí se queda fija.
+// =====================================================================================
+type Liq
+    line  ln
+    float px
+    bool  done = false
+
+f_liqUpdate(array<Liq> a, int d) =>
+    int nAct  = 0
+    int nDone = 0
+    int n = array.size(a)
+    if n > 0
+        for i = n - 1 to 0
+            Liq q = array.get(a, i)
+            if not q.done
+                if d == 1 ? high > q.px : low < q.px
+                    q.done := true
+                    line.set_x2(q.ln, bar_index)
+                else
+                    line.set_x2(q.ln, bar_index + 3)
+            // se conservan los i_liqMax niveles vivos más recientes y el último barrido
+            if q.done
+                nDone += 1
+                if nDone > 1
+                    line.delete(q.ln)
+                    array.remove(a, i)
+            else
+                nAct += 1
+                if nAct > i_liqMax
+                    line.delete(q.ln)
+                    array.remove(a, i)
+    array.size(a)
+
+var array<Liq> liqHighs = array.new<Liq>()
+var array<Liq> liqLows  = array.new<Liq>()
+float lqPH = ta.pivothigh(high, i_liqPiv, i_liqPiv)
+float lqPL = ta.pivotlow(low, i_liqPiv, i_liqPiv)
+if i_showLiq
+    f_liqUpdate(liqHighs, 1)
+    f_liqUpdate(liqLows, -1)
+    if not na(lqPH) and high <= lqPH
+        array.push(liqHighs, Liq.new(line.new(bar_index - i_liqPiv, lqPH, bar_index + 3, lqPH, xloc = xloc.bar_index,
+             color = i_colLiq, width = 1), lqPH))
+        f_liqUpdate(liqHighs, 1)
+    if not na(lqPL) and low >= lqPL
+        array.push(liqLows, Liq.new(line.new(bar_index - i_liqPiv, lqPL, bar_index + 3, lqPL, xloc = xloc.bar_index,
+             color = i_colLiq, width = 1), lqPL))
+        f_liqUpdate(liqLows, -1)
 
 // =====================================================================================
 // DIBUJO EN LA ÚLTIMA BARRA: velas HTF a la derecha + nivel CISD pendiente
@@ -1001,6 +1190,8 @@ if barstate.islast
         array<int>   dLB = array.new<int>()
         array<float> dSH = array.new<float>()
         array<float> dSL = array.new<float>()
+        array<float> dSH2 = array.new<float>()
+        array<float> dSL2 = array.new<float>()
         for i = 0 to total - 1
             if i == total - 1
                 array.push(dO, curO)
@@ -1012,6 +1203,8 @@ if barstate.islast
                 array.push(dLB, curLB)
                 array.push(dSH, curSH)
                 array.push(dSL, curSL)
+                array.push(dSH2, curSH2)
+                array.push(dSL2, curSL2)
             else
                 int idx = nClosed - nPrev + i
                 array.push(dO, array.get(hO, idx))
@@ -1023,6 +1216,8 @@ if barstate.islast
                 array.push(dLB, array.get(hLB, idx))
                 array.push(dSH, array.get(hSH, idx))
                 array.push(dSL, array.get(hSL, idx))
+                array.push(dSH2, array.get(hSH2, idx))
+                array.push(dSL2, array.get(hSL2, idx))
 
         // secuencia del modelo: la vela barrida más reciente es C1, la que la barre es C2,
         // y las siguientes C3, C4... (solo se consideran sweeps de velas ya cerradas)
@@ -1036,14 +1231,20 @@ if barstate.islast
                     seqDir   := sb
                     break
 
-        // PSP: en la vela que barre (C2), el activo correlacionado NO barre el mismo extremo de C1
+        // PSP: en la vela que barre (C2), alguno de los activos correlacionados NO barre el mismo extremo de C1
         bool pspNow = false
         if smtOn and seqStart >= 0
-            int   j2  = seqStart + 1
-            float s1  = seqDir == 1 ? array.get(dSL, seqStart) : array.get(dSH, seqStart)
-            float s2  = seqDir == 1 ? array.get(dSL, j2) : array.get(dSH, j2)
-            if not na(s1) and not na(s2)
-                pspNow := seqDir == 1 ? s2 >= s1 : s2 <= s1
+            int j2 = seqStart + 1
+            if smtOn1
+                float s1 = seqDir == 1 ? array.get(dSL, seqStart) : array.get(dSH, seqStart)
+                float s2 = seqDir == 1 ? array.get(dSL, j2) : array.get(dSH, j2)
+                if not na(s1) and not na(s2)
+                    pspNow := seqDir == 1 ? s2 >= s1 : s2 <= s1
+            if smtOn2 and not pspNow
+                float u1 = seqDir == 1 ? array.get(dSL2, seqStart) : array.get(dSH2, seqStart)
+                float u2 = seqDir == 1 ? array.get(dSL2, j2) : array.get(dSH2, j2)
+                if not na(u1) and not na(u2)
+                    pspNow := seqDir == 1 ? u2 >= u1 : u2 <= u1
 
         for i = 0 to total - 1
             float o  = array.get(dO, i)
@@ -1097,6 +1298,12 @@ if barstate.islast
             array.push(drawLines, line.new(curB, curO, x0 + (total - 1) * step + half, curO, xloc = xloc.bar_index,
                  color = i_colOpenLine, width = 1))
 
+        // equilibrio (50 %) de C2: punteado desde la apertura de la vela actual hasta las velas HTF
+        if i_showEq and nClosed >= 1 and not na(curB)
+            float eqLvl = (c2H + c2L) / 2
+            array.push(drawLines, line.new(curB, eqLvl, x0 + (total - 1) * step + i_cWidth + 2, eqLvl, xloc = xloc.bar_index,
+                 color = i_colEq, style = line.style_dotted, width = 1))
+
         // etiqueta C# bajo la caja apertura→mecha de la vela en curso
         string curName = seqStart >= 0 ? "C" + str.tostring(total - 1 - seqStart + 1) : ""
         if i_showPO3Box and curName != "" and array.size(po3Boxes) > 0
@@ -1112,6 +1319,12 @@ if barstate.islast
             string hdr    = f_tfName(htfTF) + (na(htfCloseT) ? "" : "  (" + f_fmtTimer(htfCloseT - timenow) + ")")
             array.push(drawLabels, label.new(xc, grpHigh, hdr, xloc = xloc.bar_index, yloc = yloc.price,
                  style = label.style_label_down, color = color.new(color.black, 100), textcolor = i_colText, size = size.normal))
+
+    // equilibrio de C2 cuando no se dibujan las velas HTF
+    if i_showEq and not i_showCandles and nClosed >= 1 and not na(curB)
+        float eqLvl2 = (c2H + c2L) / 2
+        array.push(drawLines, line.new(curB, eqLvl2, bar_index + 3, eqLvl2, xloc = xloc.bar_index,
+             color = i_colEq, style = line.style_dotted, width = 1))
 
     // Etiquetas de las líneas C1/C2 en su extremo derecho
     if i_showC1Lines and not na(c1H)
@@ -1155,8 +1368,11 @@ f_tableSize(string s) =>
         => size.small
 
 // La tabla solo se crea si el Dashboard está activado; desactivado, no se dibuja nada.
-var table tbl = i_showTable ? table.new(f_tablePos(i_tablePos), 2, 7, bgcolor = color.new(#131722, 15),
-     frame_color = color.new(#787b86, 50), frame_width = 1, border_color = color.new(#787b86, 80), border_width = 1) : na
+bool dashTT = i_dashStyle == "TTrades (texto)"
+var table tbl = i_showTable ? table.new(f_tablePos(i_tablePos), 2, 8,
+     bgcolor = dashTT ? color.new(color.black, 100) : color.new(#131722, 15),
+     frame_color = dashTT ? color.new(color.black, 100) : color.new(#787b86, 50), frame_width = dashTT ? 0 : 1,
+     border_color = dashTT ? color.new(color.black, 100) : color.new(#787b86, 80), border_width = dashTT ? 0 : 1) : na
 
 if barstate.islast and i_showTable and not na(tbl)
     string tsz     = f_tableSize(i_tableSize)
@@ -1165,24 +1381,43 @@ if barstate.islast and i_showTable and not na(tbl)
     string barsTxt = str.tostring(barsInC3) + (i_maxEntryBars > 0 ? " / " + str.tostring(i_maxEntryBars) : "")
     string tfTxt   = f_tfName(htfTF) + (i_htfSel == "Auto" ? " (Auto)" : "") + (htfInvalid ? "  ⚠ HTF ≤ gráfico" : "")
     string tmrTxt  = na(htfCloseT) ? "-" : f_fmtTimer(htfCloseT - timenow)
-    table.cell(tbl, 0, 0, "TTFM", text_color = color.white, text_size = tsz, text_halign = text.align_left)
-    table.cell(tbl, 1, 0, "Fractal Model", text_color = color.white, text_size = tsz, text_halign = text.align_left)
-    table.cell(tbl, 0, 1, "HTF", text_color = i_colText, text_size = tsz, text_halign = text.align_left)
-    table.cell(tbl, 1, 1, tfTxt, text_color = htfInvalid ? color.orange : color.white, text_size = tsz, text_halign = text.align_left)
-    table.cell(tbl, 0, 2, "Sesgo", text_color = i_colText, text_size = tsz, text_halign = text.align_left)
-    table.cell(tbl, 1, 2, biasTxt, text_color = biasCol, text_size = tsz, text_halign = text.align_left)
-    table.cell(tbl, 0, 3, "Estado", text_color = i_colText, text_size = tsz, text_halign = text.align_left)
-    table.cell(tbl, 1, 3, f_stateText(setupState), text_color = color.white, text_size = tsz, text_halign = text.align_left)
-    table.cell(tbl, 0, 4, "Velas C3", text_color = i_colText, text_size = tsz, text_halign = text.align_left)
-    table.cell(tbl, 1, 4, barsTxt, text_color = color.white, text_size = tsz, text_halign = text.align_left)
-    if i_tableTimer
-        table.cell(tbl, 0, 5, "Cierre HTF", text_color = i_colText, text_size = tsz, text_halign = text.align_left)
-        table.cell(tbl, 1, 5, tmrTxt, text_color = color.white, text_size = tsz, text_halign = text.align_left)
-    if i_showPS
-        string psTxt = "PL " + (na(psLastPL) ? "-" : str.tostring(psLastPL, format.mintick)) +
-             "  /  PH " + (na(psLastPH) ? "-" : str.tostring(psLastPH, format.mintick))
-        table.cell(tbl, 0, 6, "Protegidos", text_color = i_colText, text_size = tsz, text_halign = text.align_left)
-        table.cell(tbl, 1, 6, psTxt, text_color = color.white, text_size = tsz, text_halign = text.align_left)
+    string smtList = (smtOn1 ? f_shortSym(smtSym1) : "") + (smtOn1 and smtOn2 ? ", " : "") + (smtOn2 ? f_shortSym(smtSym2) : "")
+    string smtTxt  = "SMT" + (smtManual ? "" : "(Auto)") + ": " + (smtList == "" ? "-" : smtList)
+    string psTxt   = "PL " + (na(psLastPL) ? "-" : str.tostring(psLastPL, format.mintick)) +
+         "  /  PH " + (na(psLastPH) ? "-" : str.tostring(psLastPH, format.mintick))
+    if dashTT
+        // estilo TTrades: texto sin fondo, alineado a la derecha
+        color  fg     = chart.fg_color
+        string bigSz  = tsz == size.tiny ? size.small : tsz == size.small ? size.normal : tsz == size.normal ? size.large : size.huge
+        string tfChrt = f_tfName(timeframe.period)
+        table.cell(tbl, 1, 0, syminfo.ticker + " (" + tfChrt + ")", text_color = fg, text_size = tsz, text_halign = text.align_right, text_font_family = font.family_monospace)
+        table.cell(tbl, 1, 1, tfChrt + "–" + f_tfName(htfTF) + " Model" + (htfInvalid ? "  ⚠" : ""), text_color = htfInvalid ? color.orange : fg, text_size = tsz, text_halign = text.align_right, text_font_family = font.family_monospace)
+        if i_tableTimer
+            table.cell(tbl, 1, 2, tmrTxt, text_color = fg, text_size = bigSz, text_halign = text.align_right, text_font_family = font.family_monospace)
+        table.cell(tbl, 1, 3, "Sesgo: " + biasTxt, text_color = bias == 0 ? fg : biasCol, text_size = tsz, text_halign = text.align_right, text_font_family = font.family_monospace)
+        table.cell(tbl, 1, 4, "Estado: " + f_stateText(setupState), text_color = fg, text_size = tsz, text_halign = text.align_right, text_font_family = font.family_monospace)
+        table.cell(tbl, 1, 5, smtTxt, text_color = fg, text_size = tsz, text_halign = text.align_right, text_font_family = font.family_monospace)
+        if i_showPS
+            table.cell(tbl, 1, 6, psTxt, text_color = fg, text_size = tsz, text_halign = text.align_right, text_font_family = font.family_monospace)
+    else
+        table.cell(tbl, 0, 0, "TTFM", text_color = color.white, text_size = tsz, text_halign = text.align_left)
+        table.cell(tbl, 1, 0, "Fractal Model", text_color = color.white, text_size = tsz, text_halign = text.align_left)
+        table.cell(tbl, 0, 1, "HTF", text_color = i_colText, text_size = tsz, text_halign = text.align_left)
+        table.cell(tbl, 1, 1, tfTxt, text_color = htfInvalid ? color.orange : color.white, text_size = tsz, text_halign = text.align_left)
+        table.cell(tbl, 0, 2, "Sesgo", text_color = i_colText, text_size = tsz, text_halign = text.align_left)
+        table.cell(tbl, 1, 2, biasTxt, text_color = biasCol, text_size = tsz, text_halign = text.align_left)
+        table.cell(tbl, 0, 3, "Estado", text_color = i_colText, text_size = tsz, text_halign = text.align_left)
+        table.cell(tbl, 1, 3, f_stateText(setupState), text_color = color.white, text_size = tsz, text_halign = text.align_left)
+        table.cell(tbl, 0, 4, "Velas C3", text_color = i_colText, text_size = tsz, text_halign = text.align_left)
+        table.cell(tbl, 1, 4, barsTxt, text_color = color.white, text_size = tsz, text_halign = text.align_left)
+        if i_tableTimer
+            table.cell(tbl, 0, 5, "Cierre HTF", text_color = i_colText, text_size = tsz, text_halign = text.align_left)
+            table.cell(tbl, 1, 5, tmrTxt, text_color = color.white, text_size = tsz, text_halign = text.align_left)
+        table.cell(tbl, 0, 6, "SMT", text_color = i_colText, text_size = tsz, text_halign = text.align_left)
+        table.cell(tbl, 1, 6, smtList == "" ? "-" : smtList + (smtManual ? "" : " (Auto)"), text_color = color.white, text_size = tsz, text_halign = text.align_left)
+        if i_showPS
+            table.cell(tbl, 0, 7, "Protegidos", text_color = i_colText, text_size = tsz, text_halign = text.align_left)
+            table.cell(tbl, 1, 7, psTxt, text_color = color.white, text_size = tsz, text_halign = text.align_left)
 
 // Valores en la ventana de datos (útil para depurar / comparar con Python)
 plot(bias,       "TTFM sesgo",      display = display.data_window)

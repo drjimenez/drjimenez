@@ -115,3 +115,29 @@ Basado en el vídeo de TTrades sobre *protected swings*. Grupo de ajustes **"Pro
 - Multiplica el nº de operaciones (325 → ~2.100 en 4H→15m) con stops igual de ajustados (~0,35 %), así que los costes pesan todavía más.
 - Sin costes queda en torno a 0R por operación.
 - El concepto aporta lectura de la invalidación; no aporta ventaja estadística como señal mecánica.
+
+## Ajustes al estilo del TTFM Pro+ (captura de TTrades en CL1!, modelo 1D–1M)
+
+- **Dashboard estilo TTrades.** Texto sin fondo abajo a la derecha, con el color del tema:
+  - símbolo y temporalidad, p. ej. `CL1! (1D)`;
+  - modelo, p. ej. `1D–1M Model`;
+  - cuenta regresiva con días, p. ej. `20D 07:28:28`;
+  - sesgo, estado y SMT, p. ej. `SMT(Auto): RB1!, HO1!`;
+  - último PL / PH.
+
+  El estilo "Tabla" anterior sigue disponible.
+- **SMT automático con dos activos.**
+  - Pares: ES↔NQ/YM, NQ↔ES/YM, CL↔RB/HO, GC↔SI/HG, 6E↔6B/DX, EURUSD↔GBPUSD/DXY, BTC↔ETH, etc.
+  - Para el DXY se tiene en cuenta que la correlación es inversa.
+  - Se pueden indicar dos activos a mano.
+  - La PSP se marca si diverge cualquiera de los dos activos.
+- **Protected swings estilo TTrades.**
+  - Un punto rojo sobre el máximo protegido (verde bajo el mínimo).
+  - Una línea del mismo color en el nivel CISD que lo confirmó.
+  - El estilo de línea extendida sigue como opción.
+- **Liquidez.** Líneas negras en los máximos y mínimos de swing aún sin barrer. Se detienen en la vela que barre el nivel.
+- **Equilibrio (50 %) de C2.** Línea punteada desde la apertura de la vela actual hasta las velas HTF de la derecha.
+- **Colores por defecto:**
+  - velas HTF bajistas en negro;
+  - línea PSP en naranja;
+  - las temporalidades se escriben 1D, 1W, 1M.
