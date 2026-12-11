@@ -141,3 +141,20 @@ Basado en el vídeo de TTrades sobre *protected swings*. Grupo de ajustes **"Pro
   - velas HTF bajistas en negro;
   - línea PSP en naranja;
   - las temporalidades se escriben 1D, 1W, 1M.
+
+## Niveles diarios (tweet de TTrades: "the only levels you need everyday")
+
+Grupo **"Niveles diarios (PDH / PDL / EQ / DO / ADR)"**. Solo funciona en gráficos menores que 1D.
+
+**Niveles que se dibujan:**
+- **PDH / PDL**: máximo y mínimo del día anterior (línea continua).
+- **PD EQ**: equilibrio del día anterior, (PDH + PDL) / 2 (línea discontinua).
+- **DO**: apertura diaria (línea punteada).
+- **ADR** (opcional): rango medio de los últimos N días, proyectado como mínimo del día + ADR y máximo del día − ADR.
+
+**Corte del día:** a la hora NY del grupo Temporalidad (18:00 por defecto), o según la sesión del símbolo.
+
+**Dashboard: escenario del día** (es una guía, no una señal):
+- *Continuación*: PD EQ → PDH o PD EQ → PDL, según el lado del equilibrio en que esté el precio.
+- *Reversión*: se barre el PDH y se cierra por debajo → PDH → PD EQ. Simétrico con el PDL.
+- *Mecha desde la DO*: cuánto se ha alejado el precio de la apertura hacia arriba y hacia abajo, en % del ADR.
