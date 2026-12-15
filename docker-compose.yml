@@ -7,6 +7,7 @@ services:
     env_file: .env
     volumes:
       - signals_state:/data
+      - histdata:/srv/data
   caddy:
     image: caddy:2
     restart: unless-stopped
@@ -19,4 +20,5 @@ services:
     depends_on: [app]
 volumes:
   signals_state:
+  histdata:
   caddy_data:

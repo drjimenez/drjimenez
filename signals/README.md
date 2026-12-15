@@ -151,5 +151,6 @@ python3 signals/tests/test_parity.py
   rachas perdedoras largas. Una racha de 15-20 pérdidas seguidas es normal.
 - **Ejecución manual:** entras unos segundos después del cierre de la vela. El backtest ya descuenta 1 tick por lado.
   Más deslizamiento reduce la ventaja.
-- **No se probó** el contenedor Docker en este entorno (no había servicio Docker). Sí se probaron el servidor,
+- El contenedor Docker se construyó y probó (salud, token, webhook, persistencia tras reinicio). No se probó
+  la obtención del certificado HTTPS ni el script de instalación en un VPS real.
   el webhook, el dashboard en iPhone y escritorio, y la paridad motor-backtest.
