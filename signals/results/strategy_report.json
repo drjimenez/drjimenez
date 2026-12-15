@@ -1,0 +1,157 @@
+{
+  "strategy": {
+    "asset": "MNQ",
+    "n": 5,
+    "rr": 0,
+    "stop_mode": "mid",
+    "trend_filter": true
+  },
+  "full": {
+    "n": 885,
+    "win": 15.0,
+    "pf": 1.4,
+    "exp_r": 0.341,
+    "total_r": 302.2,
+    "maxdd_r": -52.0,
+    "usd_per_micro": 9986.0,
+    "trades_per_year": 182.0,
+    "t_stat": 2.2
+  },
+  "yearly": {
+    "2022": {
+      "n": 206,
+      "win": 15.5,
+      "exp_r": 0.643,
+      "total_r": 132.5,
+      "usd_per_micro": 3050
+    },
+    "2023": {
+      "n": 118,
+      "win": 16.1,
+      "exp_r": 0.253,
+      "total_r": 29.9,
+      "usd_per_micro": -426
+    },
+    "2024": {
+      "n": 183,
+      "win": 15.3,
+      "exp_r": 0.21,
+      "total_r": 38.5,
+      "usd_per_micro": 169
+    },
+    "2025": {
+      "n": 198,
+      "win": 15.2,
+      "exp_r": 0.294,
+      "total_r": 58.2,
+      "usd_per_micro": 4374
+    },
+    "2026": {
+      "n": 180,
+      "win": 13.3,
+      "exp_r": 0.239,
+      "total_r": 43.1,
+      "usd_per_micro": 2820
+    }
+  },
+  "daily_usd_per_micro": {
+    "mean": 9.06,
+    "std": 194.13,
+    "worst": -422.73,
+    "best": 2146.77
+  },
+  "prop_sim_fixed_contracts": [
+    {
+      "contracts": 1,
+      "pass_prob": 6.3,
+      "median_days": 43.0,
+      "p_within_15_days": 0.3,
+      "pass_prob_without_edge": 3.8
+    },
+    {
+      "contracts": 2,
+      "pass_prob": 18.1,
+      "median_days": 34.0,
+      "p_within_15_days": 2.2,
+      "pass_prob_without_edge": 10.9
+    },
+    {
+      "contracts": 3,
+      "pass_prob": 19.6,
+      "median_days": 28.0,
+      "p_within_15_days": 3.8,
+      "pass_prob_without_edge": 11.4
+    },
+    {
+      "contracts": 5,
+      "pass_prob": 15.9,
+      "median_days": 23.0,
+      "p_within_15_days": 4.5,
+      "pass_prob_without_edge": 9.0
+    },
+    {
+      "contracts": 8,
+      "pass_prob": 13.5,
+      "median_days": 20.0,
+      "p_within_15_days": 4.9,
+      "pass_prob_without_edge": 7.4
+    },
+    {
+      "contracts": 10,
+      "pass_prob": 12.8,
+      "median_days": 20.0,
+      "p_within_15_days": 4.9,
+      "pass_prob_without_edge": 6.8
+    }
+  ],
+  "prop_sim_fixed_risk": [
+    {
+      "pass_prob": 11.8,
+      "median_days": 39.0,
+      "p_within_15_days": 1.2,
+      "risk_usd": 100,
+      "daily_mean_usd": 25.3,
+      "pass_prob_without_edge": 5.0
+    },
+    {
+      "pass_prob": 12.6,
+      "median_days": 36.0,
+      "p_within_15_days": 1.4,
+      "risk_usd": 150,
+      "daily_mean_usd": 36.0,
+      "pass_prob_without_edge": 6.8
+    },
+    {
+      "pass_prob": 13.0,
+      "median_days": 34.0,
+      "p_within_15_days": 2.0,
+      "risk_usd": 200,
+      "daily_mean_usd": 51.3,
+      "pass_prob_without_edge": 4.8
+    },
+    {
+      "pass_prob": 11.6,
+      "median_days": 29.0,
+      "p_within_15_days": 2.5,
+      "risk_usd": 300,
+      "daily_mean_usd": 80.6,
+      "pass_prob_without_edge": 5.1
+    },
+    {
+      "pass_prob": 9.8,
+      "median_days": 27.0,
+      "p_within_15_days": 2.7,
+      "risk_usd": 400,
+      "daily_mean_usd": 100.6,
+      "pass_prob_without_edge": 3.7
+    },
+    {
+      "pass_prob": 8.2,
+      "median_days": 23.0,
+      "p_within_15_days": 2.7,
+      "risk_usd": 600,
+      "daily_mean_usd": 152.0,
+      "pass_prob_without_edge": 3.4
+    }
+  ]
+}

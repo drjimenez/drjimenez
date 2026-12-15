@@ -28,6 +28,12 @@ el objetivo en su extremo opuesto.
 
 La especificación completa está en [`docs/SPEC.md`](docs/SPEC.md).
 
+## Sistema de señales en tiempo real (`signals/`)
+
+Servidor y dashboard (iPhone/Mac) que puntúa MNQ, MES y MGC de −100 a +100 y emite señales para ejecución
+manual. La única estrategia que superó la validación fuera de muestra es ORB + filtro de tendencia en MNQ.
+Investigación, resultados de prop firm, despliegue y limitaciones en [`signals/README.md`](signals/README.md).
+
 ## Estructura
 
 ```

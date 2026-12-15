@@ -1,0 +1,8 @@
+fastapi>=0.110
+uvicorn>=0.29
+sse-starlette>=2.0
+httpx>=0.27
+# solo para el modo demo y la investigación
+pandas>=2.2
+numpy>=1.26
+requests>=2.31

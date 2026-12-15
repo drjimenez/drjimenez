@@ -1,0 +1,22 @@
+# Despliegue en un VPS con dominio propio. HTTPS automático con Caddy (necesario para instalar la
+# PWA en el iPhone y para recibir el webhook de TradingView).
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - signals_state:/data
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment:
+      DOMAIN: ${DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    depends_on: [app]
+volumes:
+  signals_state:
+  caddy_data:

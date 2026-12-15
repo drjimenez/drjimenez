@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d1117">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Señales">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/static/icon-180.png">
+<title>Señales de futuros</title>
+<style>
+  :root {
+    --bg: #0d1117; --panel: #161b22; --panel2: #1c232c; --line: #2a323c;
+    --text: #e6edf3; --muted: #8b96a3; --long: #2fbf71; --short: #f0525f; --neutral: #9aa4b1;
+    --accent: #58a6ff; --warn: #e3b341;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font-size: 15px;
+         padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+  header { position: sticky; top: 0; z-index: 5; background: rgba(13,17,23,.92); backdrop-filter: blur(8px);
+           border-bottom: 1px solid var(--line); padding: 10px 16px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  h1 { font-size: 17px; margin: 0; font-weight: 650; }
+  .pill { font-size: 12px; padding: 3px 9px; border-radius: 99px; background: var(--panel2); color: var(--muted); display: inline-flex; align-items: center; gap: 6px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+  .live .dot { background: var(--long); box-shadow: 0 0 6px var(--long); }
+  .demo .dot { background: var(--warn); }
+  .off .dot { background: var(--short); }
+  .spacer { flex: 1; }
+  .risk { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+  .risk input { width: 76px; background: var(--panel2); border: 1px solid var(--line); color: var(--text); border-radius: 8px; padding: 5px 8px; font-size: 14px; }
+  main { max-width: 1180px; margin: 0 auto; padding: 16px; display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+  main > * { min-width: 0; }
+  .banner { border-radius: 14px; padding: 16px; background: var(--panel); border: 1px solid var(--line); display: none; }
+  .banner.show { display: block; }
+  .banner.long { border-color: var(--long); background: linear-gradient(135deg, rgba(47,191,113,.14), var(--panel) 60%); }
+  .banner.short { border-color: var(--short); background: linear-gradient(135deg, rgba(240,82,95,.14), var(--panel) 60%); }
+  .banner .top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+  .banner .side { font-size: 24px; font-weight: 750; letter-spacing: .3px; }
+  .banner .pnl { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .kv { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin-top: 12px; }
+  .kv div { background: rgba(255,255,255,.03); border-radius: 10px; padding: 8px 10px; }
+  .kv b { display: block; font-size: 17px; font-variant-numeric: tabular-nums; }
+  .kv span { font-size: 11.5px; color: var(--muted); text-transform: uppercase; letter-spacing: .4px; }
+  .note { font-size: 13px; color: var(--muted); margin-top: 10px; }
+  .grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
+  .card .head { display: flex; justify-content: space-between; align-items: baseline; }
+  .sym { font-weight: 700; font-size: 18px; }
+  .name { color: var(--muted); font-size: 12.5px; }
+  .price { font-variant-numeric: tabular-nums; font-size: 16px; }
+  .scoreRow { display: flex; align-items: baseline; gap: 10px; margin: 14px 0 6px; }
+  .score { font-size: 38px; font-weight: 760; font-variant-numeric: tabular-nums; line-height: 1; }
+  .lbl { font-size: 15px; font-weight: 600; }
+  .gauge { position: relative; height: 12px; border-radius: 99px; margin: 8px 0 4px;
+           background: linear-gradient(90deg, var(--short), #5a2e35 35%, #2a323c 50%, #23503a 65%, var(--long)); }
+  .gauge .mark { position: absolute; top: -5px; width: 4px; height: 22px; border-radius: 2px; background: #fff;
+                 box-shadow: 0 0 0 2px var(--bg); transform: translateX(-2px); transition: left .4s ease; }
+  .scale { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--muted); }
+  .phase { margin-top: 12px; font-size: 13.5px; padding: 8px 10px; border-radius: 9px; background: var(--panel2); }
+  .comps { margin-top: 12px; display: grid; gap: 6px; }
+  .comp { display: grid; grid-template-columns: 120px 1fr 38px; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
+  .bar { position: relative; height: 6px; background: var(--panel2); border-radius: 3px; }
+  .bar i { position: absolute; top: 0; bottom: 0; border-radius: 3px; }
+  .bar::after { content: ""; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: var(--line); }
+  .comp em { font-style: normal; text-align: right; font-variant-numeric: tabular-nums; color: var(--text); }
+  .meta { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 12px; font-size: 12px; color: var(--muted); }
+  .meta b { color: var(--text); font-weight: 600; }
+  .tag { font-size: 11px; padding: 2px 7px; border-radius: 6px; background: var(--panel2); color: var(--muted); }
+  .tag.on { color: var(--accent); background: rgba(88,166,255,.12); }
+  h2 { font-size: 14px; margin: 0 0 10px; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; font-weight: 600; }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th { color: var(--muted); font-weight: 500; font-size: 12px; }
+  .tablewrap { overflow-x: auto; }
+  .L { color: var(--long); } .S { color: var(--short); }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
+  .stats div { background: var(--panel2); border-radius: 10px; padding: 10px; }
+  .stats b { display: block; font-size: 18px; }
+  .stats span { font-size: 11.5px; color: var(--muted); }
+  footer { color: var(--muted); font-size: 12px; line-height: 1.5; }
+  button { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font-size: 13px; cursor: pointer; }
+  .login { max-width: 360px; margin: 80px auto; display: none; gap: 10px; flex-direction: column; }
+  .login input { padding: 10px; border-radius: 9px; border: 1px solid var(--line); background: var(--panel2); color: var(--text); font-size: 16px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Señales de futuros</h1>
+  <span id="conn" class="pill off"><span class="dot"></span><span id="connTxt">Conectando…</span></span>
+  <span class="pill" id="clock">--:-- ET</span>
+  <span class="spacer"></span>
+  <label class="risk">Riesgo/operación $ <input id="risk" type="number" min="10" max="5000" step="10"></label>
+  <button id="notif" title="Activar avisos en este dispositivo">🔔</button>
+</header>
+
+<div class="login" id="login">
+  <h1>Acceso</h1>
+  <input id="tok" type="password" placeholder="Clave del dashboard" autocomplete="current-password">
+  <button id="tokBtn">Entrar</button>
+</div>
+
+<main id="main">
+  <section class="banner" id="banner"></section>
+  <section class="grid" id="assets"></section>
+  <section class="card">
+    <h2>Señales recientes</h2>
+    <div class="tablewrap"><table>
+      <thead><tr><th>Fecha</th><th>Activo</th><th>Lado</th><th>Entrada</th><th>Stop</th><th>Ctos</th><th>Salida</th><th>R</th><th>P&amp;L</th></tr></thead>
+      <tbody id="sigs"><tr><td colspan="9" style="color:var(--muted)">Aún no hay señales.</td></tr></tbody>
+    </table></div>
+  </section>
+  <section class="card">
+    <h2>Qué esperar de la estrategia (backtest 2022-2026, MNQ)</h2>
+    <div class="stats">
+      <div><b>15 %</b><span>operaciones ganadoras</span></div>
+      <div><b>+0,34 R</b><span>expectativa por operación</span></div>
+      <div><b>1,40</b><span>profit factor</span></div>
+      <div><b>~180</b><span>señales al año</span></div>
+      <div><b>−52 R</b><span>peor racha acumulada</span></div>
+    </div>
+    <p class="note">La ganancia viene de pocos días de tendencia fuerte: lo normal son muchas pérdidas pequeñas
+      seguidas. No muevas el stop ni cierres antes de tiempo, o eliminas justo los días que pagan.</p>
+  </section>
+  <footer>
+    El score (−100 a +100) mide el <b>sesgo direccional</b> actual (tendencia diaria, momentum frente al ruido,
+    precio frente a su media de sesión y frente al rango de apertura). No es una probabilidad. Las señales solo se
+    emiten donde la estrategia superó la validación fuera de muestra (hoy, MNQ). Proyecto de investigación, no es
+    asesoramiento financiero; resultados simulados que no garantizan resultados futuros.
+  </footer>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const qs = new URLSearchParams(location.search);
+if (qs.get("token")) { localStorage.setItem("tok", qs.get("token")); history.replaceState(null, "", "/"); }
+let TOKEN = localStorage.getItem("tok") || "";
+let state = { assets: [], signals: [], risk_usd: 200, demo: false };
+let lastSeen = new Set();
+
+const fmt = (v, d = 2) => v == null ? "–" : Number(v).toLocaleString("es-ES", { minimumFractionDigits: d, maximumFractionDigits: d });
+const tET = (iso) => iso ? iso.slice(11, 16) : "–";
+const color = (s) => s >= 25 ? "var(--long)" : s <= -25 ? "var(--short)" : "var(--neutral)";
+const COMP = { tendencia_diaria: "Tendencia diaria", momentum_vs_ruido: "Momentum vs ruido", vs_precio_medio: "vs precio medio", rango_apertura: "Rango de apertura" };
+
+function api(path, opts = {}) {
+  const sep = path.includes("?") ? "&" : "?";
+  return fetch(path + sep + "token=" + encodeURIComponent(TOKEN), opts);
+}
+
+function renderAssets() {
+  $("assets").innerHTML = state.assets.map(a => {
+    const s = a.score || 0;
+    const comps = Object.entries(a.components || {}).map(([k, v]) => {
+      const w = Math.abs(v) / 2, left = v >= 0 ? 50 : 50 - w;
+      return `<div class="comp"><span>${COMP[k] || k}</span><div class="bar"><i style="left:${left}%;width:${w}%;background:${v >= 0 ? "var(--long)" : "var(--short)"}"></i></div><em>${v > 0 ? "+" : ""}${v}</em></div>`;
+    }).join("");
+    const bias = a.bias === 1 ? '<b class="L">alcista</b>' : a.bias === -1 ? '<b class="S">bajista</b>' : "<b>sin datos</b>";
+    return `<article class="card">
+      <div class="head"><div><div class="sym">${a.asset}</div><div class="name">${a.name}</div></div>
+        <div style="text-align:right"><div class="price">${fmt(a.price)}</div><div class="name">${tET(a.last_time)} ET</div></div></div>
+      <div class="scoreRow"><span class="score" style="color:${color(s)}">${s > 0 ? "+" : ""}${Math.round(s)}</span>
+        <span class="lbl" style="color:${color(s)}">${a.label}</span></div>
+      <div class="gauge"><div class="mark" style="left:${(s + 100) / 2}%"></div></div>
+      <div class="scale"><span>−100 Corto</span><span>0</span><span>Largo +100</span></div>
+      <div class="phase">${a.phase}</div>
+      <div class="comps">${comps || '<div class="name">Esperando datos de la sesión…</div>'}</div>
+      <div class="meta"><span>Filtro diario: ${bias}</span>
+        <span>Rango apertura: <b>${a.or_high != null ? fmt(a.or_low) + " – " + fmt(a.or_high) : "–"}</b></span>
+        <span class="tag ${a.signals_enabled ? "on" : ""}">${a.signals_enabled ? "Señales activas" : "Solo score"}</span></div>
+    </article>`;
+  }).join("");
+}
+
+function renderBanner() {
+  const open = state.assets.map(a => a.position).filter(p => p && p.status === "OPEN");
+  const b = $("banner");
+  if (!open.length) { b.className = "banner"; return; }
+  const p = open[0], a = state.assets.find(x => x.asset === p.asset);
+  const side = p.side === "LONG" ? 1 : -1;
+  const pts = a && a.price != null ? side * (a.price - p.entry) : 0;
+  const r = pts / p.risk_pts;
+  const usd = pts * ({ MNQ: 2, MES: 5, MGC: 10 }[p.asset] || 1) * p.contracts;
+  b.className = "banner show " + (side === 1 ? "long" : "short");
+  b.innerHTML = `<div class="top"><span class="side" style="color:${side === 1 ? "var(--long)" : "var(--short)"}">${side === 1 ? "▲ LARGO" : "▼ CORTO"} ${p.asset}</span>
+    <span class="pnl" style="color:${r >= 0 ? "var(--long)" : "var(--short)"}">${r >= 0 ? "+" : ""}${fmt(r)} R · ${usd >= 0 ? "+" : ""}$${fmt(usd, 0)}</span></div>
+    <div class="kv"><div><span>Entrada</span><b>${fmt(p.entry)}</b></div><div><span>Stop</span><b>${fmt(p.stop)}</b></div>
+    <div><span>Contratos micro</span><b>${p.contracts || "0 · riesgo insuficiente"}</b></div><div><span>Riesgo</span><b>$${fmt(p.risk_usd, 0)}</b></div>
+    <div><span>Hora señal</span><b>${tET(p.time)} ET</b></div><div><span>Precio actual</span><b>${fmt(a && a.price)}</b></div></div>
+    <div class="note">Salida: ${p.exit_rule}. Sin objetivo fijo: la estrategia gana dejando correr los días de tendencia.</div>`;
+}
+
+function renderSignals() {
+  if (!state.signals.length) return;
+  $("sigs").innerHTML = state.signals.map(s => `<tr>
+    <td>${s.time.slice(0, 10)} ${tET(s.time)}</td><td>${s.asset}</td>
+    <td class="${s.side === "LONG" ? "L" : "S"}">${s.side === "LONG" ? "Largo" : "Corto"}</td>
+    <td>${fmt(s.entry)}</td><td>${fmt(s.stop)}</td><td>${s.contracts || '<span title="El stop es demasiado ancho para tu riesgo">0 ⚠</span>'}</td>
+    <td>${s.status === "OPEN" ? "abierta" : fmt(s.exit) + (s.status === "STOP" ? " (stop)" : "")}</td>
+    <td class="${(s.r || 0) >= 0 ? "L" : "S"}">${s.r == null ? "–" : (s.r > 0 ? "+" : "") + fmt(s.r)}</td>
+    <td class="${(s.pnl_usd || 0) >= 0 ? "L" : "S"}">${s.pnl_usd == null ? "–" : "$" + fmt(s.pnl_usd, 0)}</td></tr>`).join("");
+}
+
+function render() { renderAssets(); renderBanner(); renderSignals(); }
+
+function setConn(cls, txt) { $("conn").className = "pill " + cls; $("connTxt").textContent = txt; }
+
+function beep() {
+  try { const c = new AudioContext(), o = c.createOscillator(), g = c.createGain();
+    o.connect(g); g.connect(c.destination); o.frequency.value = 880; g.gain.value = .15; o.start(); o.stop(c.currentTime + .35); } catch (e) {}
+}
+function alertUser(title, body) {
+  beep(); if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+  if ("Notification" in window && Notification.permission === "granted") {
+    navigator.serviceWorker?.ready.then(r => r.showNotification(title, { body, icon: "/static/icon-192.png" }))
+      .catch(() => new Notification(title, { body }));
+  }
+}
+
+function connect() {
+  const es = new EventSource("/api/stream?token=" + encodeURIComponent(TOKEN));
+  es.addEventListener("snapshot", e => {
+    state = JSON.parse(e.data); $("risk").value = state.risk_usd;
+    state.signals.forEach(s => lastSeen.add(s.id + s.status));
+    setConn(state.demo ? "demo" : "live", state.demo ? "DEMO · repetición histórica" : "En vivo");
+    render();
+  });
+  es.addEventListener("state", e => {
+    const a = JSON.parse(e.data), i = state.assets.findIndex(x => x.asset === a.asset);
+    if (i >= 0) state.assets[i] = a; else state.assets.push(a);
+    render();
+  });
+  const upd = (s) => { const i = state.signals.findIndex(x => x.id === s.id); if (i >= 0) state.signals[i] = s; else state.signals.unshift(s); };
+  es.addEventListener("signal", e => {
+    const s = JSON.parse(e.data); upd(s); render();
+    if (!lastSeen.has(s.id + s.status)) { lastSeen.add(s.id + s.status);
+      alertUser(`${s.side === "LONG" ? "LARGO" : "CORTO"} ${s.asset}`, `Entrada ≈ ${s.entry} · Stop ${s.stop} · ${s.contracts} micro`); }
+  });
+  es.addEventListener("exit", e => {
+    const s = JSON.parse(e.data); upd(s); render();
+    if (!lastSeen.has(s.id + s.status)) { lastSeen.add(s.id + s.status);
+      alertUser(`${s.asset}: ${s.status === "STOP" ? "stop tocado" : "CERRAR posición"}`, `Salida ≈ ${s.exit} · ${s.r > 0 ? "+" : ""}${s.r} R`); }
+  });
+  es.onerror = () => {
+    setConn("off", "Reconectando…");
+    fetch("/api/state?token=" + encodeURIComponent(TOKEN)).then(r => { if (r.status === 401) { es.close(); showLogin(); } });
+  };
+}
+
+function showLogin() { $("main").style.display = "none"; $("login").style.display = "flex"; }
+$("tokBtn").onclick = () => { localStorage.setItem("tok", $("tok").value); location.reload(); };
+$("risk").onchange = () => api("/api/risk", { method: "POST", headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ risk_usd: Number($("risk").value) }) });
+$("notif").onclick = async () => { if ("Notification" in window) { const p = await Notification.requestPermission(); $("notif").textContent = p === "granted" ? "🔔✓" : "🔕"; } beep(); };
+setInterval(() => { $("clock").textContent = new Date().toLocaleTimeString("es-ES", { timeZone: "America/New_York", hour: "2-digit", minute: "2-digit" }) + " ET"; }, 1000);
+setInterval(renderBanner, 2000);
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
+
+fetch("/api/state?token=" + encodeURIComponent(TOKEN)).then(r => {
+  if (r.status === 401) showLogin(); else connect();
+}).catch(() => connect());
+</script>
+</body>
+</html>

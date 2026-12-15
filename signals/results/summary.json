@@ -1,0 +1,179 @@
+{
+  "MNQ_ORB": {
+    "params": {
+      "n": 15,
+      "rr": 0,
+      "stop_mode": "mid",
+      "trend_filter": false
+    },
+    "in_sample": {
+      "n": 629,
+      "win": 21.6,
+      "pf": 1.45,
+      "exp_r": 0.347,
+      "total_r": 218.0,
+      "maxdd_r": -36.0,
+      "usd_per_micro": 9077.0,
+      "trades_per_year": 210.0,
+      "t_stat": 2.35
+    },
+    "out_of_sample": {
+      "n": 465,
+      "win": 18.7,
+      "pf": 1.1,
+      "exp_r": 0.078,
+      "total_r": 36.2,
+      "maxdd_r": -52.7,
+      "usd_per_micro": 4195.0,
+      "trades_per_year": 250.0,
+      "t_stat": 0.52
+    }
+  },
+  "MNQ_NBM": {
+    "params": {
+      "band_mult": 1.2,
+      "check_every": 60,
+      "hard_stop_mult": 1.0
+    },
+    "in_sample": {
+      "n": 387,
+      "win": 31.0,
+      "pf": 1.5,
+      "exp_r": 0.317,
+      "total_r": 122.7,
+      "maxdd_r": -31.5,
+      "usd_per_micro": 8102.0,
+      "trades_per_year": 132.0,
+      "t_stat": 1.77
+    },
+    "out_of_sample": {
+      "n": 284,
+      "win": 25.4,
+      "pf": 0.96,
+      "exp_r": -0.032,
+      "total_r": -9.0,
+      "maxdd_r": -40.9,
+      "usd_per_micro": 2288.0,
+      "trades_per_year": 153.0,
+      "t_stat": -0.24
+    }
+  },
+  "MES_ORB": {
+    "params": {
+      "n": 15,
+      "rr": 0,
+      "stop_mode": "mid",
+      "trend_filter": false
+    },
+    "in_sample": {
+      "n": 603,
+      "win": 19.9,
+      "pf": 1.23,
+      "exp_r": 0.183,
+      "total_r": 110.6,
+      "maxdd_r": -72.8,
+      "usd_per_micro": 2368.0,
+      "trades_per_year": 202.0,
+      "t_stat": 1.31
+    },
+    "out_of_sample": {
+      "n": 445,
+      "win": 17.5,
+      "pf": 0.95,
+      "exp_r": -0.04,
+      "total_r": -17.9,
+      "maxdd_r": -94.2,
+      "usd_per_micro": 1068.0,
+      "trades_per_year": 239.0,
+      "t_stat": -0.29
+    }
+  },
+  "MES_NBM": {
+    "params": {
+      "band_mult": 1.2,
+      "check_every": 30,
+      "hard_stop_mult": 2.0
+    },
+    "in_sample": {
+      "n": 488,
+      "win": 30.3,
+      "pf": 1.36,
+      "exp_r": 0.202,
+      "total_r": 98.8,
+      "maxdd_r": -27.3,
+      "usd_per_micro": 2825.0,
+      "trades_per_year": 166.0,
+      "t_stat": 1.53
+    },
+    "out_of_sample": {
+      "n": 369,
+      "win": 25.7,
+      "pf": 0.84,
+      "exp_r": -0.099,
+      "total_r": -36.4,
+      "maxdd_r": -81.2,
+      "usd_per_micro": -2504.0,
+      "trades_per_year": 198.0,
+      "t_stat": -0.9
+    }
+  },
+  "MGC_ORB": {
+    "params": {
+      "n": 5,
+      "rr": 0,
+      "stop_mode": "mid",
+      "trend_filter": false
+    },
+    "in_sample": {
+      "n": 497,
+      "win": 12.9,
+      "pf": 1.04,
+      "exp_r": 0.034,
+      "total_r": 16.7,
+      "maxdd_r": -103.0,
+      "usd_per_micro": 1525.0,
+      "trades_per_year": 166.0,
+      "t_stat": 0.22
+    },
+    "out_of_sample": {
+      "n": 472,
+      "win": 8.5,
+      "pf": 0.85,
+      "exp_r": -0.133,
+      "total_r": -63.0,
+      "maxdd_r": -124.9,
+      "usd_per_micro": -3478.0,
+      "trades_per_year": 254.0,
+      "t_stat": -0.83
+    }
+  },
+  "MGC_NBM": {
+    "params": {
+      "band_mult": 1.0,
+      "check_every": 60,
+      "hard_stop_mult": 2.0
+    },
+    "in_sample": {
+      "n": 407,
+      "win": 32.9,
+      "pf": 1.09,
+      "exp_r": 0.043,
+      "total_r": 17.6,
+      "maxdd_r": -41.4,
+      "usd_per_micro": -1073.0,
+      "trades_per_year": 139.0,
+      "t_stat": 0.31
+    },
+    "out_of_sample": {
+      "n": 304,
+      "win": 35.2,
+      "pf": 0.96,
+      "exp_r": -0.021,
+      "total_r": -6.4,
+      "maxdd_r": -32.8,
+      "usd_per_micro": -2048.0,
+      "trades_per_year": 164.0,
+      "t_stat": -0.17
+    }
+  }
+}

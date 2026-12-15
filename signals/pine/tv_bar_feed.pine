@@ -1,0 +1,25 @@
+//@version=6
+// Envía cada vela de 1 minuto cerrada al servidor de señales (webhook).
+// Uso: gráfico de 1 minuto de MNQ1! (o NQ1!, MES1!, ES1!, MGC1!, GC1!). Añade este indicador y crea
+// una alerta: Condición = este indicador → "Cualquier llamada a la función alert()",
+// Webhook URL = https://TU-DOMINIO/api/bar . Una alerta por símbolo.
+// Solo envía velas entre 08:00 y 16:05 ET (lo que usa el motor) para no saturar el webhook.
+indicator("Feed de velas → servidor de señales", overlay = true)
+
+secret  = input.string("CAMBIA_ESTO", "Secreto del webhook (WEBHOOK_SECRET)")
+session = input.session("0800-1605", "Ventana a enviar (ET)")
+
+// Contexto diario sin repintado: valores de la sesión diaria ANTERIOR.
+[pc, sma20, adr20] = request.security(syminfo.tickerid, "D", [close[1], ta.sma(close, 20)[1], ta.sma(high - low, 20)[1]], lookahead = barmerge.lookahead_on)
+
+inWindow = not na(time(timeframe.period, session, "America/New_York"))
+
+f(x) => str.tostring(x, "#.#####")
+
+if barstate.isconfirmed and inWindow and timeframe.period == "1"
+    msg = '{"secret":"' + secret + '","symbol":"' + syminfo.ticker + '","t":' + str.tostring(time) +
+          ',"o":' + f(open) + ',"h":' + f(high) + ',"l":' + f(low) + ',"c":' + f(close) +
+          ',"pc":' + f(pc) + ',"sma":' + f(sma20) + ',"adr":' + f(adr20) + '}'
+    alert(msg, alert.freq_once_per_bar_close)
+
+plot(sma20, "SMA20 diaria (sesión previa)", color = color.new(color.gray, 40))
