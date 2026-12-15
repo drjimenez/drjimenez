@@ -1,15 +1,29 @@
 {
-  "_nota": "Lucid 50K Flex Eval (captura del usuario, 2026-12-15). trail_lock no aparece en la captura: supuesto.",
+  "_nota": "Lucid 50K Pro Eval (capturas del usuario, 2026-12-15): sin consistencia en evaluación, mínimo 1 día. Flex: consistencia 40/50 %, ver lucid_flex_sim.py",
   "account_size": 50000,
   "profit_target": 3000,
   "max_drawdown": 2000,
   "drawdown_type": "eod_trailing",
   "trail_lock": 100,
   "daily_loss_limit": 1200,
-  "consistency": 0.4,
-  "min_days": 2,
+  "consistency": 0,
+  "min_days": 1,
   "max_days": 60,
   "max_micros": 40,
-  "contracts_to_test": [1, 2, 3, 5, 8, 10],
-  "risk_usd_to_test": [100, 150, 200, 300, 400, 600]
+  "contracts_to_test": [
+    1,
+    2,
+    3,
+    5,
+    8,
+    10
+  ],
+  "risk_usd_to_test": [
+    100,
+    150,
+    200,
+    300,
+    400,
+    600
+  ]
 }

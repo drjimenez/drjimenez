@@ -71,6 +71,18 @@ Con riesgo fijo de 200 USD por operación:
 cualquier regla del tipo "ningún día puede ser más del X % del total". Antes de pagar una evaluación, comprueba
 si tu cuenta la tiene y en qué fase (evaluación o fondeada/retiros).
 
+### Lucid 50K (reglas reales, diciembre 2026)
+
+| Plan | Consistencia en evaluación | Aprueba (riesgo $200) | Por azar |
+|---|---|---|---|
+| Flex | 40 % / 50 % | 6 % / 13 % | 2 % / 5 % |
+| **Pro** | **no tiene** | **41 % (mediana 13 días)** | 25 % |
+
+Embudo Pro completo (`lucid_pro_funnel.py`), con un coste de $126 por intento y retirando solo por encima de $55.000:
+valor esperado ≈ **+$1.200 a +$1.700 por intento**, frente a ≈ +$40–170 sin ventaja. Supuestos: reparto 90 %,
+retiros cada 3 días; la consistencia de retiro en la fondeada no está confirmada (se prueban 0 y 40 %).
+Simulación de la fondeada: `funded_sim.py`.
+
 ## 3. Arquitectura
 
 ```
