@@ -17,9 +17,9 @@ inWindow = not na(time(timeframe.period, session, "America/New_York"))
 f(x) => str.tostring(x, "#.#####")
 
 if barstate.isconfirmed and inWindow and timeframe.period == "1"
-    msg = '{"secret":"' + secret + '","symbol":"' + syminfo.ticker + '","t":' + str.tostring(time) +
-          ',"o":' + f(open) + ',"h":' + f(high) + ',"l":' + f(low) + ',"c":' + f(close) +
-          ',"pc":' + f(pc) + ',"sma":' + f(sma20) + ',"adr":' + f(adr20) + '}'
+    msg = '{"secret":"' + secret + '","symbol":"' + syminfo.ticker + '","t":' + str.tostring(time)
+    msg += ',"o":' + f(open) + ',"h":' + f(high) + ',"l":' + f(low) + ',"c":' + f(close)
+    msg += ',"pc":' + f(pc) + ',"sma":' + f(sma20) + ',"adr":' + f(adr20) + '}'
     alert(msg, alert.freq_once_per_bar_close)
 
 plot(sma20, "SMA20 diaria (sesión previa)", color = color.new(color.gray, 40))
