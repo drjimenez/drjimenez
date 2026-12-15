@@ -153,4 +153,3 @@ python3 signals/tests/test_parity.py
   Más deslizamiento reduce la ventaja.
 - El contenedor Docker se construyó y probó (salud, token, webhook, persistencia tras reinicio). No se probó
   la obtención del certificado HTTPS ni el script de instalación en un VPS real.
-  el webhook, el dashboard en iPhone y escritorio, y la paridad motor-backtest.
