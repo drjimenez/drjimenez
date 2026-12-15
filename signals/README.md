@@ -78,10 +78,11 @@ si tu cuenta la tiene y en qué fase (evaluación o fondeada/retiros).
 | Flex | 40 % / 50 % | 6 % / 13 % | 2 % / 5 % |
 | **Pro** | **no tiene** | **41 % (mediana 13 días)** | 25 % |
 
-Embudo Pro completo (`lucid_pro_funnel.py`), con un coste de $126 por intento y retirando solo por encima de $55.000:
-valor esperado ≈ **+$1.200 a +$1.700 por intento**, frente a ≈ +$40–170 sin ventaja. Supuestos: reparto 90 %,
-retiros cada 3 días; la consistencia de retiro en la fondeada no está confirmada (se prueban 0 y 40 %).
-Simulación de la fondeada: `funded_sim.py`.
+Embudo Pro completo (`lucid_pro_funnel.py`) con las reglas de la fondeada Pro (retiro con ≥ $500 de beneficio en el
+ciclo, 3 días entre retiros, consistencia 40 %) y $126 por intento. Con riesgo de $200:
+aprueba 41 % (mediana 13 días), cobra alguna vez el 25 % de las fondeadas, retiro medio ≈ $3.700 por fondeada,
+**valor esperado ≈ +$1.400 por intento** (sin ventaja: ≈ +$90). Con consistencia en la fondeada, retirar en cuanto se
+permita es lo mejor; dejar más colchón no compensa. Supuesto no confirmado: reparto 90 %.
 
 ## 3. Arquitectura
 

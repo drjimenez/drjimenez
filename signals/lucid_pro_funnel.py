@@ -20,16 +20,16 @@ if __name__ == "__main__":
     f.PAYOUT_EVERY = 3
     rng = np.random.default_rng(1)
     rows = []
-    for risk in [150, 200, 300, 400]:
+    for risk in [100, 150, 200, 300]:
         d = f.strategy_daily(risk)
         ne = rng.permutation(d - d.mean())
         ev = ps.simulate(d, EVAL, 1, n_sims=8000)
         ev0 = ps.simulate(ne, EVAL, 1, n_sims=8000)
-        for top in [52100, 55000]:
+        for top in [52100, 53000, 54000, 55000, 56000]:
             f.BUFFER_TOP = top
-            for cons in [0, 0.4]:
-                fu = f.funded(d, 1200, cons, n_sims=6000)
-                fu0 = f.funded(ne, 1200, cons, n_sims=6000)
+            for cons in [0.4]:
+                fu = f.funded(d, 1200, cons, n_sims=6000, min_profit=500)
+                fu0 = f.funded(ne, 1200, cons, n_sims=6000, min_profit=500)
                 p, p0 = ev["pass_prob"] / 100, ev0["pass_prob"] / 100
                 rows.append(dict(riesgo=risk, aprueba=ev["pass_prob"], dias_aprobar=ev["median_days"],
                                  colchon=top - 50100, consist_retiro=cons or "no",

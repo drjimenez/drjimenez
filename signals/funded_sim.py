@@ -2,7 +2,8 @@
 
 Reglas confirmadas por el usuario: drawdown EOD trailing de $2.000 sobre el mayor cierre diario; se bloquea
 en $50.100 cuando el balance llega a $52.100. DLL $1.200 (ON) u OFF.
-SUPUESTOS (no confirmados, editables abajo): retiro cada 5 días de trading (captura: "5 days to payout"),
+Lucid 50K Pro Funded (captura): retiro con >= $500 de beneficio en el ciclo, 3 días entre retiros,
+consistencia 40 %. SUPUESTOS (no confirmados, editables abajo): retiro cada 5 días de trading (captura: "5 days to payout"),
 se retira todo lo que exceda $52.100 (se conserva el colchón de $2.000 sobre el suelo bloqueado),
 reparto 90 % para el trader, consistencia opcional sobre el beneficio desde el último retiro.
 """
@@ -30,14 +31,14 @@ def strategy_daily(risk, max_micros=40):
     return p.to_numpy()
 
 
-def funded(pnl, dll=1200, consistency=0.0, n_sims=10000, seed=3):
+def funded(pnl, dll=1200, consistency=0.0, n_sims=10000, seed=3, min_profit=0.0):
     rng = np.random.default_rng(seed)
     n = len(pnl)
     paid = np.zeros(n_sims); alive_days = np.zeros(n_sims); blown = np.zeros(n_sims, bool)
     first_pay = np.full(n_sims, np.nan)
     for s in range(n_sims):
         idx = np.concatenate([np.arange(st, st + 5) % n for st in rng.integers(0, n, HORIZON // 5 + 2)])[:HORIZON]
-        bal, peak_close, best_since, prof_since, locked = START, START, 0.0, 0.0, False
+        bal, peak_close, best_since, prof_since, locked, last_pay = START, START, 0.0, 0.0, False, 0
         for d, i in enumerate(idx, 1):
             p = max(pnl[i], -dll) if dll else pnl[i]
             bal += p
@@ -49,13 +50,14 @@ def funded(pnl, dll=1200, consistency=0.0, n_sims=10000, seed=3):
             locked = locked or peak_close >= LOCK_AT
             best_since = max(best_since, p); prof_since += p
             cons_ok = not consistency or (prof_since > 0 and best_since <= consistency * prof_since)
-            if locked and d % PAYOUT_EVERY == 0 and bal > BUFFER_TOP and cons_ok:
+            if (locked and d - last_pay >= PAYOUT_EVERY and bal > BUFFER_TOP and cons_ok
+                    and prof_since >= min_profit):
                 amt = bal - BUFFER_TOP
                 paid[s] += amt * SPLIT
                 bal -= amt
                 if np.isnan(first_pay[s]):
                     first_pay[s] = d
-                best_since, prof_since = 0.0, 0.0
+                best_since, prof_since, last_pay = 0.0, 0.0, d
         alive_days[s] = d
     return dict(retiro_medio=round(paid.mean()), retiro_mediana=round(np.median(paid)),
                 p_algun_retiro=round((paid > 0).mean() * 100, 1),
