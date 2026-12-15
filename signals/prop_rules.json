@@ -1,29 +1,15 @@
 {
-  "_nota": "VALORES DE EJEMPLO. Sustitúyelos por las reglas vigentes de tu cuenta de Lucid.",
+  "_nota": "Lucid 50K Flex Eval (captura del usuario, 2026-12-15). trail_lock no aparece en la captura: supuesto.",
   "account_size": 50000,
   "profit_target": 3000,
   "max_drawdown": 2000,
   "drawdown_type": "eod_trailing",
   "trail_lock": 100,
   "daily_loss_limit": 1200,
-  "consistency": 0.5,
+  "consistency": 0.4,
   "min_days": 2,
   "max_days": 60,
-  "contracts_to_test": [
-    1,
-    2,
-    3,
-    5,
-    8,
-    10
-  ],
-  "risk_usd_to_test": [
-    100,
-    150,
-    200,
-    300,
-    400,
-    600
-  ],
-  "max_micros": 50
+  "max_micros": 40,
+  "contracts_to_test": [1, 2, 3, 5, 8, 10],
+  "risk_usd_to_test": [100, 150, 200, 300, 400, 600]
 }
