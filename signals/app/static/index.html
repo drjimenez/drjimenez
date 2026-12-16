@@ -203,7 +203,21 @@ function renderSignals() {
     <td class="${(s.pnl_usd || 0) >= 0 ? "L" : "S"}">${s.pnl_usd == null ? "–" : "$" + fmt(s.pnl_usd, 0)}</td></tr>`).join("");
 }
 
-function render() { renderAssets(); renderBanner(); renderSignals(); }
+function render() { renderAssets(); renderBanner(); renderSignals(); feedStatus(); }
+
+// Aviso si el servidor está en vivo pero no recibe velas en horario (08:00-16:05 ET, lunes a viernes)
+let connected = false;
+function feedStatus() {
+  if (!connected || state.demo) return;
+  const now = new Date(), et = new Date(now.toLocaleString("en-US", { timeZone: "America/New_York" }));
+  const mins = et.getHours() * 60 + et.getMinutes(), wd = et.getDay();
+  const inWindow = wd >= 1 && wd <= 5 && mins >= 8 * 60 + 2 && mins <= 16 * 60 + 5;
+  const last = Math.max(0, ...state.assets.map(a => a.last_time ? Date.parse(a.last_time) : 0));
+  const stale = !last || now - last > 4 * 60 * 1000;
+  if (inWindow && stale) setConn("demo", last ? "Sin velas desde " + tET(new Date(last).toLocaleString("sv-SE", { timeZone: "America/New_York" }).replace(" ", "T")) + " ET" : "Conectado · no llegan velas");
+  else setConn("live", inWindow ? "En vivo" : "En vivo · mercado fuera de ventana");
+}
+setInterval(feedStatus, 30000);
 
 function setConn(cls, txt) { $("conn").className = "pill " + cls; $("connTxt").textContent = txt; }
 
@@ -224,6 +238,7 @@ function connect() {
   es.addEventListener("snapshot", e => {
     state = JSON.parse(e.data); $("risk").value = state.risk_usd;
     state.signals.forEach(s => lastSeen.add(s.id + s.status));
+    connected = true;
     setConn(state.demo ? "demo" : "live", state.demo ? "DEMO · repetición histórica" : "En vivo");
     render();
   });
@@ -244,6 +259,7 @@ function connect() {
       alertUser(`${s.asset}: ${s.status === "STOP" ? "stop tocado" : "CERRAR posición"}`, `Salida ≈ ${s.exit} · ${s.r > 0 ? "+" : ""}${s.r} R`); }
   });
   es.onerror = () => {
+    connected = false;
     setConn("off", "Reconectando…");
     fetch("/api/state?token=" + encodeURIComponent(TOKEN)).then(r => { if (r.status === 401) { es.close(); showLogin(); } });
   };
