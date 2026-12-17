@@ -28,7 +28,10 @@ STRATEGY = dict(or_minutes=5, stop_mode="mid", last_entry="11:30", trend_sma=20,
                 min_risk_ticks=8, noise_lookback=14)
 
 TV_PREFIX = {"MNQ": "MNQ", "NQ": "MNQ", "MES": "MES", "ES": "MES", "MGC": "MGC", "GC": "MGC",
-             "NSXUSD": "MNQ", "SPXUSD": "MES", "XAUUSD": "MGC"}
+             "NSXUSD": "MNQ", "SPXUSD": "MES", "XAUUSD": "MGC",
+             # CFD de otros proveedores (precios ligeramente distintos a los futuros)
+             "NAS100": "MNQ", "US100": "MNQ", "USTEC": "MNQ", "NDX": "MNQ",
+             "SPX500": "MES", "US500": "MES", "SPX": "MES", "GOLD": "MGC"}
 
 
 def map_symbol(raw: str) -> str | None:
