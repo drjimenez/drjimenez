@@ -1,0 +1,13 @@
+metodo,consistencia,aprueba,dias,cobra,retiro_medio,ev_intento,ev_azar
+"Sistema, riesgo $50",0.4,7.2,42.0,68.9,1899,83,-40
+"Sistema, riesgo $75",0.4,10.6,38.0,55.8,1535,109,-40
+"Sistema, riesgo $100",0.4,11.4,37.0,50.4,1462,112,-36
+"Sistema, riesgo $150",0.4,8.8,32.0,39.7,1213,53,-39
+"Sistema, riesgo $50",0.5,15.4,40.0,68.9,1899,238,-29
+"Sistema, riesgo $75",0.5,20.2,34.0,55.8,1535,256,-12
+"Sistema, riesgo $100",0.5,20.7,31.0,50.4,1462,248,-10
+"Sistema, riesgo $150",0.5,16.1,26.0,39.7,1213,141,-13
+Tu método (stop ini $200),0.4,2.1,39.0,31.4,488,-44,-44
+Tu método (stop ini $200),0.5,5.8,34.0,31.4,488,-26,-23
+"Tu método (stop ini $200, meta $400)",0.4,15.6,29.0,30.0,317,-5,32
+"Tu método (stop ini $200, meta $400)",0.5,21.0,27.0,30.0,317,12,50
