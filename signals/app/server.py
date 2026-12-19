@@ -28,6 +28,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from sse_starlette.sse import EventSourceResponse
 
+from .account import PRESETS, Account
 from .engine import ASSETS, Engine, ET, map_symbol
 
 HERE = Path(__file__).resolve().parent
@@ -221,6 +222,83 @@ async def bar(request: Request):
     if t.astimezone(ET).minute == 0:
         save_state()
     return {"ok": True, "asset": asset}
+
+
+# ---------------------------------------------------------------- cuenta Lucid
+ACCOUNT_FILE = STATE_DIR / "account.json"
+
+
+def load_account() -> Account:
+    if ACCOUNT_FILE.exists():
+        try:
+            return Account(**json.loads(ACCOUNT_FILE.read_text()))
+        except Exception:  # noqa: BLE001
+            pass
+    return Account.from_preset("flex25_eval")
+
+
+account = load_account()
+
+
+def save_account():
+    STATE_DIR.mkdir(parents=True, exist_ok=True)
+    tmp = ACCOUNT_FILE.with_suffix(".tmp")
+    tmp.write_text(json.dumps(account.to_dict()))
+    tmp.replace(ACCOUNT_FILE)
+
+
+def account_payload():
+    return dict(config=account.to_dict(), summary=account.summary(engine.risk_usd),
+                presets={k: v["name"] for k, v in PRESETS.items()})
+
+
+@app.get("/api/account")
+def get_account(request: Request):
+    _auth(request)
+    return account_payload()
+
+
+@app.post("/api/account/config")
+async def set_account_config(request: Request):
+    """{"preset": "flex25_eval"} cambia de plan (conserva los días salvo "reset": true);
+    cualquier otro campo (consistency, start, target, max_loss, dll, min_days...) lo ajusta."""
+    global account
+    _auth(request)
+    body = await request.json()
+    if body.get("preset"):
+        if body["preset"] not in PRESETS:
+            raise HTTPException(400, "plan desconocido")
+        days = [] if body.get("reset") else account.days
+        account = Account.from_preset(body["preset"])
+        account.days = days
+    for k in ("start", "target", "max_loss", "dll", "consistency", "payout_min"):
+        if k in body:
+            setattr(account, k, float(body[k]))
+    for k in ("min_days", "payout_days"):
+        if k in body:
+            setattr(account, k, int(body[k]))
+    save_account()
+    return account_payload()
+
+
+@app.post("/api/account/day")
+async def set_account_day(request: Request):
+    _auth(request)
+    body = await request.json()
+    date = str(body.get("date", ""))
+    if len(date) != 10:
+        raise HTTPException(400, "fecha inválida (AAAA-MM-DD)")
+    account.set_day(date, float(body.get("pnl", 0)), float(body.get("payout", 0) or 0))
+    save_account()
+    return account_payload()
+
+
+@app.delete("/api/account/day")
+def delete_account_day(request: Request, date: str):
+    _auth(request)
+    account.delete_day(date)
+    save_account()
+    return account_payload()
 
 
 @app.get("/api/health")

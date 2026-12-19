@@ -82,6 +82,18 @@
   .stats span { font-size: 11.5px; color: var(--muted); }
   footer { color: var(--muted); font-size: 12px; line-height: 1.5; }
   button { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; font-size: 13px; cursor: pointer; }
+  .acct-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+  .acct-head h2 { margin: 0; flex: 1; }
+  select, .acct input { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; font-size: 14px; }
+  .prog { height: 10px; background: var(--panel2); border-radius: 99px; overflow: hidden; margin: 6px 0 4px; }
+  .prog i { display: block; height: 100%; background: var(--long); border-radius: 99px; transition: width .4s; }
+  .warn { margin-top: 10px; padding: 8px 10px; border-radius: 9px; background: rgba(227,179,65,.12); color: var(--warn); font-size: 13px; }
+  .okline { margin-top: 10px; font-size: 13.5px; color: var(--muted); }
+  .okline b.ok { color: var(--long); } .okline b.no { color: var(--warn); }
+  .dayform { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 14px; }
+  .dayform input { width: 130px; }
+  .x { background: none; border: none; color: var(--muted); font-size: 16px; padding: 0 6px; }
+  .acct details { margin-top: 12px; font-size: 13px; color: var(--muted); }
   .login { max-width: 360px; margin: 80px auto; display: none; gap: 10px; flex-direction: column; }
   .login input { padding: 10px; border-radius: 9px; border: 1px solid var(--line); background: var(--panel2); color: var(--text); font-size: 16px; }
 </style>
@@ -104,6 +116,27 @@
 
 <main id="main">
   <section class="banner" id="banner"></section>
+  <section class="card acct" id="acct" style="display:none">
+    <div class="acct-head">
+      <h2>Mi cuenta Lucid</h2>
+      <select id="acctPreset"></select>
+      <select id="acctCons" title="Regla de consistencia">
+        <option value="0.4">Consistencia 40 %</option><option value="0.5">Consistencia 50 %</option><option value="0">Sin consistencia</option>
+      </select>
+    </div>
+    <div id="acctBody"></div>
+    <div class="dayform">
+      <input id="dDate" type="date">
+      <input id="dPnl" type="number" step="0.01" placeholder="P&amp;L del día $">
+      <input id="dPay" type="number" step="0.01" placeholder="Retiro $" style="display:none">
+      <button id="dSave">Guardar día</button>
+    </div>
+    <div class="tablewrap"><table><thead><tr><th>Fecha</th><th>P&amp;L</th><th>Saldo</th><th></th></tr></thead><tbody id="acctDays"></tbody></table></div>
+    <details><summary>Ajustes de la cuenta</summary>
+      <p>Si compras una cuenta nueva o pasas a la fondeada, elige el plan arriba y pulsa "Empezar de cero".</p>
+      <button id="acctReset">Empezar de cero con este plan</button>
+    </details>
+  </section>
   <section class="grid" id="assets"></section>
   <section class="card">
     <h2>Señales recientes</h2>
@@ -142,7 +175,7 @@ let TOKEN = localStorage.getItem("tok") || "";
 let state = { assets: [], signals: [], risk_usd: 200, demo: false };
 let lastSeen = new Set();
 
-const fmt = (v, d = 2) => v == null ? "–" : Number(v).toLocaleString("es-ES", { minimumFractionDigits: d, maximumFractionDigits: d });
+const fmt = (v, d = 2) => v == null ? "–" : Number(v).toLocaleString("es-MX", { minimumFractionDigits: d, maximumFractionDigits: d });
 const tET = (iso) => iso ? iso.slice(11, 16) : "–";
 const color = (s) => s >= 25 ? "var(--long)" : s <= -25 ? "var(--short)" : "var(--neutral)";
 const COMP = { tendencia_diaria: "Tendencia diaria", momentum_vs_ruido: "Momentum vs ruido", vs_precio_medio: "vs precio medio", rango_apertura: "Rango de apertura" };
@@ -204,6 +237,71 @@ function renderSignals() {
     <td class="${(s.r || 0) >= 0 ? "L" : "S"}">${s.r == null ? "–" : (s.r > 0 ? "+" : "") + fmt(s.r)}</td>
     <td class="${(s.pnl_usd || 0) >= 0 ? "L" : "S"}">${s.pnl_usd == null ? "–" : "$" + fmt(s.pnl_usd, 0)}</td></tr>`).join("");
 }
+
+// ---------------------------------------------------------------- cuenta Lucid
+let acct = null;
+const money = (v) => (v < 0 ? "−$" : "$") + Math.abs(v).toLocaleString("es-MX", { minimumFractionDigits: Number.isInteger(v) ? 0 : 2, maximumFractionDigits: 2 });
+function todayET() { return new Date().toLocaleDateString("sv-SE", { timeZone: "America/New_York" }); }
+async function acctCall(path, method = "GET", body) {
+  const r = await api(path, { method, headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+  if (r.ok) { acct = await r.json(); renderAccount(); }
+}
+function renderAccount() {
+  if (!acct) return;
+  const c = acct.config, s = acct.summary;
+  $("acct").style.display = "block";
+  $("acctPreset").innerHTML = Object.entries(acct.presets).map(([k, v]) => `<option value="${k}" ${k === c.preset ? "selected" : ""}>${v}</option>`).join("");
+  $("acctCons").value = String(c.consistency);
+  $("acctCons").style.display = s.phase === "eval" ? "" : "none";
+  $("dPay").style.display = s.phase === "funded" ? "" : "none";
+  let html = "";
+  if (s.phase === "eval") {
+    const pct = Math.max(0, Math.min(100, s.profit / s.target * 100));
+    html += `<div class="okline">Objetivo ${money(s.target)} · llevas <b class="${s.profit >= 0 ? "ok" : "no"}">${money(s.profit)}</b> (${pct.toFixed(0)} %)</div>
+      <div class="prog"><i style="width:${pct}%"></i></div>`;
+  }
+  html += `<div class="kv">
+    <div><span>Saldo</span><b>${money(s.balance)}</b></div>
+    <div><span>Beneficio</span><b style="color:${s.profit >= 0 ? "var(--long)" : "var(--short)"}">${money(s.profit)}</b></div>
+    ${s.phase === "eval" ? `<div><span>Falta para el objetivo</span><b>${money(s.remaining_with_consistency)}</b></div>` :
+      `<div><span>Retirable aprox.</span><b>${money(s.withdrawable)}</b></div>`}
+    <div><span>Suelo del drawdown</span><b>${money(s.floor)}${s.floor_locked ? " 🔒" : ""}</b></div>
+    <div><span>Colchón hasta el suelo</span><b style="color:${s.cushion > 2 * state.risk_usd ? "var(--text)" : "var(--short)"}">${money(s.cushion)}</b></div>
+    <div><span>Mejor día</span><b>${money(s.best_day)}</b></div>
+  </div>`;
+  if (s.phase === "eval") {
+    if (s.consistency) {
+      const covered = s.need_total_for_consistency <= s.target;
+      html += `<div class="okline">Regla del ${(s.consistency * 100).toFixed(0)} %: con tu mejor día de ${money(s.best_day)} necesitas al menos
+        ${money(Math.max(s.best_day / s.consistency, 0))} de beneficio total → <b class="${covered ? "ok" : "no"}">${covered ? "cubierto por el objetivo" : "tienes que llegar a " + money(s.need_total_for_consistency)}</b>.
+        Hoy, para no empeorarla, intenta no ganar más de ${money(Math.max(s.consistency * s.target, s.best_day))} en un día.</div>`;
+    }
+    html += `<div class="okline">Días operados: <b class="${s.days_ok ? "ok" : "no"}">${s.days_traded} / mínimo ${s.min_days}</b>
+      ${s.passed ? ' · <b class="ok">¡Evaluación cumplida!</b>' : ""}</div>`;
+  } else {
+    html += `<div class="okline">Ciclo actual: ${money(s.cycle_profit)} · días desde el último retiro: ${s.days_since_payout} / ${s.payout_days}
+      ${s.payout_min ? " · mínimo " + money(s.payout_min) : ""} → <b class="${s.payout_eligible ? "ok" : "no"}">${s.payout_eligible ? "puedes pedir retiro" : "aún no puedes retirar"}</b></div>`;
+  }
+  html += `<div class="okline">Suelo ${s.floor_locked ? "bloqueado" : "móvil: se bloquea al cerrar un día en " + money(s.lock_at)} · límite diario ${money(s.dll)}</div>`;
+  html += s.warnings.map(w => `<div class="warn">⚠ ${w}</div>`).join("");
+  $("acctBody").innerHTML = html;
+  let bal = c.start;
+  $("acctDays").innerHTML = c.days.map(d => { bal += d.pnl - (d.payout || 0); return `<tr><td>${d.date}</td>
+    <td class="${d.pnl >= 0 ? "L" : "S"}">${money(d.pnl)}${d.payout ? " · retiro " + money(d.payout) : ""}</td><td>${money(bal)}</td>
+    <td><button class="x" data-del="${d.date}" title="Borrar">×</button></td></tr>`; }).reverse().join("") ||
+    '<tr><td colspan="4" style="color:var(--muted)">Registra tu primer día abajo.</td></tr>';
+  document.querySelectorAll("[data-del]").forEach(b => b.onclick = () => { if (confirm("¿Borrar el día " + b.dataset.del + "?")) acctCall("/api/account/day?date=" + b.dataset.del, "DELETE"); });
+}
+$("dDate").value = todayET();
+$("dSave").onclick = () => {
+  const pnl = Number($("dPnl").value);
+  if (!$("dDate").value || Number.isNaN(pnl)) return;
+  acctCall("/api/account/day", "POST", { date: $("dDate").value, pnl, payout: Number($("dPay").value) || 0 });
+  $("dPnl").value = ""; $("dPay").value = "";
+};
+$("acctPreset").onchange = () => acctCall("/api/account/config", "POST", { preset: $("acctPreset").value });
+$("acctCons").onchange = () => acctCall("/api/account/config", "POST", { consistency: Number($("acctCons").value) });
+$("acctReset").onclick = () => { if (confirm("¿Borrar todos los días y empezar de cero con este plan?")) acctCall("/api/account/config", "POST", { preset: $("acctPreset").value, reset: true }); };
 
 function render() { renderAssets(); renderBanner(); renderSignals(); feedStatus(); }
 
@@ -270,14 +368,14 @@ function connect() {
 function showLogin() { $("main").style.display = "none"; $("login").style.display = "flex"; }
 $("tokBtn").onclick = () => { localStorage.setItem("tok", $("tok").value); location.reload(); };
 $("risk").onchange = () => api("/api/risk", { method: "POST", headers: { "Content-Type": "application/json" },
-  body: JSON.stringify({ risk_usd: Number($("risk").value) }) });
+  body: JSON.stringify({ risk_usd: Number($("risk").value) }) }).then(() => { state.risk_usd = Number($("risk").value); acctCall("/api/account"); });
 $("notif").onclick = async () => { if ("Notification" in window) { const p = await Notification.requestPermission(); $("notif").textContent = p === "granted" ? "🔔✓" : "🔕"; } beep(); };
-setInterval(() => { $("clock").textContent = new Date().toLocaleTimeString("es-ES", { timeZone: "America/New_York", hour: "2-digit", minute: "2-digit" }) + " ET"; }, 1000);
+setInterval(() => { $("clock").textContent = new Date().toLocaleTimeString("es-MX", { timeZone: "America/New_York", hour: "2-digit", minute: "2-digit" }) + " ET"; }, 1000);
 setInterval(renderBanner, 2000);
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
 
 fetch("/api/state?token=" + encodeURIComponent(TOKEN)).then(r => {
-  if (r.status === 401) showLogin(); else connect();
+  if (r.status === 401) showLogin(); else { connect(); acctCall("/api/account"); }
 }).catch(() => connect());
 </script>
 </body>
