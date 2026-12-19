@@ -51,7 +51,11 @@ la ventaja desaparece. Se comprobó: con objetivos de 4 a 8 R la expectativa cae
 2. **Rango de apertura** = máximo y mínimo de 09:30 a 09:34 ET.
 3. Entre 09:35 y 11:30 ET, primer cierre de 1 minuto **fuera del rango a favor del sesgo** → entrada.
 4. **Stop** = punto medio del rango. Si queda a menos de 8 ticks, no se opera ese día.
-5. **Sin objetivo:** se mantiene hasta las **15:55 ET** o hasta el stop. Una operación al día como máximo.
+5. **Sin objetivo:** se mantiene hasta las **15:55 ET** o hasta el stop.
+   **Reentrada:** si salta el stop y antes de las 11:30 ET hay otro cierre fuera del rango a favor del sesgo,
+   se vuelve a entrar con el mismo stop (máximo 2 entradas al día). Ver `research_v2.py`: los stops más amplios y
+   las entradas en retroceso empeoran el resultado fuera de muestra; la reentrada sube el valor esperado en Lucid Pro
+   de ≈ +$1.440 a ≈ +$1.760 por intento.
 6. **Tamaño** = riesgo en USD / (distancia al stop + costes) / 2 USD por punto, en micros.
 
 ## 2. Evaluación de prop firm (Monte Carlo)
