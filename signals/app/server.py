@@ -81,11 +81,11 @@ def _fmt(kind: str, d: dict) -> str:
     cfg = ASSETS[d["asset"]]
     if kind == "signal":
         arrow = "🟢 LARGO" if d["side"] == "LONG" else "🔴 CORTO"
-        return (f"{arrow} {d['asset']} ({cfg['name']})\nEntrada ≈ {d['entry']}\nStop {d['stop']} "
+        return (f"{arrow} {d['asset']} ({cfg['name']})\nEntrada ≈ {d['entry']:.2f}\nStop {d['stop']:.2f} "
                 f"({d['risk_pts']} pts)\nContratos: {d['contracts']} micro (riesgo ≈ ${d['risk_usd']})\n"
                 f"Salida: {d['exit_rule']}\nScore {d['score']:+.0f}")
     why = "STOP tocado" if d["status"] == "STOP" else "CERRAR posición (fin de ventana)"
-    return f"⏹ {d['asset']}: {why}\nSalida ≈ {d['exit']} | {d['r']:+.2f} R | ${d['pnl_usd']:+.0f}"
+    return f"⏹ {d['asset']}: {why}\nSalida ≈ {d['exit']:.2f} | {d['r']:+.2f} R | ${d['pnl_usd']:+.0f}"
 
 
 async def notifier():

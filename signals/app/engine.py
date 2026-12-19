@@ -24,8 +24,10 @@ ASSETS = {
     "MGC": dict(name="Micro Oro", point_value=10.0, tick=0.10, comm_rt=1.0,
                 open="08:20", close="13:25", signals=False),
 }
+# max_entries=2: si salta el stop, se permite UNA reentrada en la siguiente ruptura a favor del sesgo
+# (validado en signals/research_v2.py: elegido con 2022-2024, positivo en 2025-2026).
 STRATEGY = dict(or_minutes=5, stop_mode="mid", last_entry="11:30", trend_sma=20,
-                min_risk_ticks=8, noise_lookback=14)
+                min_risk_ticks=8, noise_lookback=14, max_entries=2)
 
 TV_PREFIX = {"MNQ": "MNQ", "NQ": "MNQ", "MES": "MES", "ES": "MES", "MGC": "MGC", "GC": "MGC",
              "NSXUSD": "MNQ", "SPXUSD": "MES", "XAUUSD": "MGC",
@@ -94,7 +96,8 @@ class AssetState:
     bias: int = 0
     score: float = 0.0
     components: dict = field(default_factory=dict)
-    traded_today: bool = False
+    entries_today: int = 0
+    done_today: bool = False
     position: Signal | None = None
     # historia
     daily_closes: deque = field(default_factory=lambda: deque(maxlen=60))
@@ -150,7 +153,8 @@ class Engine:
         st._sess_hi, st._sess_lo = -math.inf, math.inf
         st._twap_sum, st._twap_n = 0.0, 0
         st._today_moves = {}
-        st.traded_today = False
+        st.entries_today = 0
+        st.done_today = False
         st.bias = self._bias(st)
 
     def _bias(self, st: AssetState) -> int:
@@ -239,8 +243,8 @@ class Engine:
                 st.phase = "Formando rango de apertura"
                 if minute == n - 1:
                     st.or_high, st.or_low = st._or_hi, st._or_lo
-            self._manage(st, t, h, l, c, sc, emit)
-            if minute >= n and st.or_high is not None:
+            stopped_now = self._manage(st, t, h, l, c, sc, emit)
+            if minute >= n and st.or_high is not None and not stopped_now:
                 self._maybe_signal(st, t, c, emit)
         else:
             st.phase = "Fuera de sesión" if t.time() > sc or t.time() < so else st.phase
@@ -251,7 +255,7 @@ class Engine:
     def _manage(self, st: AssetState, t, h, l, c, sc, emit):
         p = st.position
         if not p or p.status != "OPEN":
-            return
+            return False
         side = 1 if p.side == "LONG" else -1
         exit_px = why = None
         if (side == 1 and l <= p.stop) or (side == -1 and h >= p.stop):
@@ -259,47 +263,61 @@ class Engine:
         elif t.time() >= sc:
             exit_px, why = c, "CLOSED"
         if exit_px is None:
-            return
+            return False
         cfg = st.cfg
         cost = self._cost(cfg)
         pnl_pts = side * (exit_px - p.entry) - cost
         p.status, p.exit, p.exit_time = why, exit_px, t.isoformat()
         p.pnl_usd = round(pnl_pts * cfg["point_value"] * p.contracts, 2)
         p.r = round(pnl_pts / (p.risk_pts + cost), 2)
-        st.phase = "Operación cerrada (stop)" if why == "STOP" else "Operación cerrada al cierre"
+        if why == "STOP" and st.entries_today < STRATEGY["max_entries"]:
+            st.phase = f"Stop tocado · buscando reentrada ({st.entries_today + 1}/{STRATEGY['max_entries']})"
+        else:
+            st.done_today = True
+            st.phase = "Operación cerrada (stop)" if why == "STOP" else "Operación cerrada al cierre"
         if emit:
             self.on_event("exit", asdict(p))
+        return why == "STOP"
 
     def _maybe_signal(self, st: AssetState, t, c, emit):
         if not st.cfg["signals"]:
             st.phase = "Solo score (sin estrategia validada)"
             return
-        if st.traded_today:
+        if st.done_today or (st.position and st.position.status == "OPEN"):
             return
         if t.time() > _t(STRATEGY["last_entry"]):
-            st.phase = "Sin señal hoy"
+            if st.entries_today == 0:
+                st.phase = "Sin señal hoy"
+            else:
+                st.phase = "Operación cerrada (stop) · sin reentrada"
+                st.done_today = True
             return
-        st.phase = "Buscando ruptura " + {1: "alcista", -1: "bajista", 0: "(sin filtro)"}[st.bias]
-        side = 1 if c > st.or_high else -1 if c < st.or_low else 0
-        if side == 0 or (st.bias and side != st.bias):
+        if st.bias == 0:
+            st.phase = "Sin filtro diario todavía: no se opera"
             return
+        if st.entries_today == 0:
+            st.phase = "Buscando ruptura " + {1: "alcista", -1: "bajista"}[st.bias]
         cfg = st.cfg
+        if (st.or_high - st.or_low) / 2 < STRATEGY["min_risk_ticks"] * cfg["tick"]:
+            st.phase = "Rango de apertura demasiado estrecho: hoy no se opera"
+            st.done_today = True
+            return
+        side = 1 if c > st.or_high else -1 if c < st.or_low else 0
+        if side == 0 or side != st.bias:
+            return
         stop = (st.or_high + st.or_low) / 2
         risk = abs(c - stop)
-        st.traded_today = True
-        if risk < STRATEGY["min_risk_ticks"] * cfg["tick"]:
-            st.phase = "Ruptura descartada (stop demasiado corto)"
-            return
+        st.entries_today += 1
         cost = self._cost(cfg)
         contracts = int(self.risk_usd // ((risk + cost) * cfg["point_value"]))
-        sig = Signal(id=f"{st.asset}-{st.day}", asset=st.asset, side="LONG" if side == 1 else "SHORT",
-                     time=t.isoformat(), entry=round(c, 2), stop=round(stop, 2), risk_pts=round(risk, 2),
+        sig = Signal(id=f"{st.asset}-{st.day}-{st.entries_today}", asset=st.asset, side="LONG" if side == 1 else "SHORT",
+                     time=t.isoformat(), entry=c, stop=stop, risk_pts=round(risk, 2),
                      contracts=contracts,
                      risk_usd=round(contracts * (risk + cost) * cfg["point_value"], 2),
                      exit_rule=f"Mantener hasta {cfg['close']} ET o stop", score=st.score)
         st.position = sig
         self.signals.append(sig)
-        st.phase = "Señal activa"
+        st.phase = "Señal activa" if st.entries_today == 1 else "Reentrada activa"
         if emit:
             self.on_event("signal", asdict(sig))
 

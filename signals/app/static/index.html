@@ -115,14 +115,16 @@
   <section class="card">
     <h2>Qué esperar de la estrategia (backtest 2022-2026, MNQ)</h2>
     <div class="stats">
-      <div><b>15 %</b><span>operaciones ganadoras</span></div>
-      <div><b>+0,34 R</b><span>expectativa por operación</span></div>
-      <div><b>1,40</b><span>profit factor</span></div>
-      <div><b>~180</b><span>señales al año</span></div>
-      <div><b>−52 R</b><span>peor racha acumulada</span></div>
+      <div><b>23 %</b><span>días ganadores</span></div>
+      <div><b>+0,30 R</b><span>expectativa por operación</span></div>
+      <div><b>1,35</b><span>profit factor</span></div>
+      <div><b>~290</b><span>señales al año (máx. 2 al día)</span></div>
+      <div><b>−2 R</b><span>peor día posible</span></div>
+      <div><b>20 días</b><span>peor racha de días perdedores</span></div>
     </div>
-    <p class="note">La ganancia viene de pocos días de tendencia fuerte: lo normal son muchas pérdidas pequeñas
-      seguidas. No muevas el stop ni cierres antes de tiempo, o eliminas justo los días que pagan.</p>
+    <p class="note">Si el stop salta y el precio vuelve a romper a favor de la tendencia antes de las 11:30 ET, llega una
+      <b>reentrada</b> (como máximo una al día). La ganancia viene de pocos días de tendencia fuerte: lo normal son muchas
+      pérdidas pequeñas seguidas. No muevas el stop ni cierres antes de tiempo, o eliminas justo los días que pagan.</p>
   </section>
   <footer>
     El score (−100 a +100) mide el <b>sesgo direccional</b> actual (tendencia diaria, momentum frente al ruido,
@@ -251,12 +253,12 @@ function connect() {
   es.addEventListener("signal", e => {
     const s = JSON.parse(e.data); upd(s); render();
     if (!lastSeen.has(s.id + s.status)) { lastSeen.add(s.id + s.status);
-      alertUser(`${s.side === "LONG" ? "LARGO" : "CORTO"} ${s.asset}`, `Entrada ≈ ${s.entry} · Stop ${s.stop} · ${s.contracts} micro`); }
+      alertUser(`${s.side === "LONG" ? "LARGO" : "CORTO"} ${s.asset}`, `Entrada ≈ ${fmt(s.entry)} · Stop ${fmt(s.stop)} · ${s.contracts} micro`); }
   });
   es.addEventListener("exit", e => {
     const s = JSON.parse(e.data); upd(s); render();
     if (!lastSeen.has(s.id + s.status)) { lastSeen.add(s.id + s.status);
-      alertUser(`${s.asset}: ${s.status === "STOP" ? "stop tocado" : "CERRAR posición"}`, `Salida ≈ ${s.exit} · ${s.r > 0 ? "+" : ""}${s.r} R`); }
+      alertUser(`${s.asset}: ${s.status === "STOP" ? "stop tocado" : "CERRAR posición"}`, `Salida ≈ ${fmt(s.exit)} · ${s.r > 0 ? "+" : ""}${s.r} R`); }
   });
   es.onerror = () => {
     connected = false;

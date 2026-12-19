@@ -1,0 +1,9 @@
+entry,stop,k,riesgo,aprueba,dias,cobra_fondeada,retiro_medio,ev_intento,ev_azar
+breakout,opposite,0.0,200,41.4,22.0,28.9,2915,1081,65
+breakout,opposite,0.0,300,39.8,12.0,23.0,3753,1368,77
+breakout,mid,0.0,200,41.6,13.0,25.0,3772,1443,89
+breakout,mid,0.0,300,35.2,8.0,19.4,4332,1399,102
+open,adr,0.5,200,0.0,,3.2,6,-126,-126
+open,adr,0.5,300,10.2,43.0,56.8,1207,-3,-93
+breakout,mid,0.0,200,41.6,13.0,25.0,3772,1443,114
+breakout,mid,0.0,300,35.2,8.0,19.4,4332,1399,128
