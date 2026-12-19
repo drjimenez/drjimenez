@@ -196,3 +196,63 @@ if __name__ == "__main__":
     fd = pd.DataFrame(fun)
     print("\n", fd.to_string(index=False))
     fd.to_csv(HERE / "results" / "fib_lucid_pro.csv", index=False)
+
+
+def run_rebreak(sess, asset, n=15, rr=2.0, use_bias=False, last_entry="12:00", stats=None):
+    """Variante 2: primera ruptura (cierre fuera del rango) -> retroceso que toca el 0,5 sin romper el
+    extremo opuesto -> ENTRADA al cierre de la vela que vuelve a cerrar fuera del extremo roto.
+    Stop en el 0,5 (punto medio del rango). Salida en rr·R (rr=0: mantener hasta las 15:55) o stop."""
+    cfg = rs.ASSETS[asset]
+    tick, cost = cfg["tick"], cfg["cost_pts"]
+    bias = bias_series(sess)
+    le = pd.Timestamp("2000-01-01 " + last_entry).time()
+    out = []
+    for d in sorted(sess):
+        b = sess[d]
+        if len(b) < n + 30:
+            continue
+        hi, lo = b["high"].iloc[:n].max(), b["low"].iloc[:n].min()
+        R = hi - lo
+        if R < 16 * tick:
+            continue
+        h, l, c = (b[x].to_numpy() for x in ("high", "low", "close"))
+        tm = b.index.time
+        k = side = None
+        for i in range(n, len(b)):
+            if tm[i] > le:
+                break
+            if c[i] > hi or c[i] < lo:
+                k, side = i, (1 if c[i] > hi else -1)
+                break
+        if k is None or (use_bias and bias[d] != side):
+            continue
+        far, mid = (lo if side == 1 else hi), (hi + lo) / 2
+        j = None
+        for m in range(k + 1, len(b)):
+            if tm[m] > le:
+                break
+            if (side == 1 and l[m] <= mid) or (side == -1 and h[m] >= mid):
+                if not ((side == 1 and l[m] < far) or (side == -1 and h[m] > far)):
+                    j = m
+                break
+            if (side == 1 and l[m] < far) or (side == -1 and h[m] > far):
+                break
+        if j is None:
+            continue
+        e = None
+        for m in range(j + 1, len(b)):
+            if tm[m] > le:
+                break
+            if (side == 1 and l[m] < far) or (side == -1 and h[m] > far):
+                break
+            if (side == 1 and c[m] > hi) or (side == -1 and c[m] < lo):
+                e = m
+                break
+        if e is None:
+            continue
+        ep, stop = c[e], mid
+        risk = side * (ep - stop)
+        tgt = ep + side * rr * risk if rr else None
+        xp, xi, why = rs._walk(b, e + 1, side, ep, stop, tgt, cost)
+        out.append(rs._mk(d, b, side, e, ep, stop, xp, xi, why, cost))
+    return out

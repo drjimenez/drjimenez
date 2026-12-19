@@ -1,0 +1,9 @@
+variante,riesgo,aprueba,dias,cobra,retiro,ev_intento,ev_azar
+reentrada fib 20m 15:55 sesgo=False,200,14.3,31.0,3.4,213,-96,-89
+reentrada fib 20m 15:55 sesgo=False,300,23.9,22.0,3.3,315,-51,-34
+reentrada fib 25m 15:55 sesgo=False,200,10.2,31.0,5.8,234,-102,-88
+reentrada fib 25m 15:55 sesgo=False,300,20.4,24.0,5.8,422,-40,-48
+reentrada fib 25m 2R sesgo=False,200,0.0,,13.7,62,-126,-126
+reentrada fib 25m 2R sesgo=False,300,1.5,47.0,28.0,234,-122,-115
+SISTEMA ACTUAL (ORB 5m + reentrada),200,42.5,9.0,27.6,4445,1763,164
+SISTEMA ACTUAL (ORB 5m + reentrada),300,37.2,5.0,20.5,4727,1632,218
