@@ -1,0 +1,9 @@
+activo,rango,ruptura,stop,sesgo,riesgo,aprueba,dias,cobra,retiro,ev_intento,ev_azar
+MNQ,20,touch,0.618,False,200,1.6,45.0,18.3,143,-124,-113
+MNQ,20,touch,0.618,False,300,9.3,38.0,24.5,293,-99,-60
+MNQ,25,close,0.618,False,200,0.5,52.0,14.5,96,-126,-121
+MNQ,25,close,0.618,False,300,5.8,40.0,23.3,258,-111,-63
+MNQ,25,touch,0.618,False,200,0.8,47.5,14.2,92,-125,-119
+MNQ,25,touch,0.618,False,300,5.9,36.0,21.6,233,-112,-42
+MNQ,20,close,0.618,False,200,1.0,47.0,16.2,121,-125,-122
+MNQ,20,close,0.618,False,300,7.7,39.0,24.1,277,-105,-56
